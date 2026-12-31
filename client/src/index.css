@@ -4114,7 +4114,8 @@ textarea {
   white-space: nowrap;
   font-size: 1.625rem;
   font-weight: 900;
-  line-height: 1.4;
+  line-height: 1.7;
+  margin-block: -0.25rem;
 }
 .lobby-code {
   font-size: 1.5rem;
@@ -4153,71 +4154,47 @@ textarea {
   position: relative;
   display: grid;
   flex: 1 0 auto;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   gap: 0.625rem;
-  margin-top: 1.25rem;
+  margin-top: 1rem;
   background: var(--color-surface);
   padding: 0.5rem 0.875rem 0.875rem;
+  clip-path: inset(-2rem 0 0);
 }
 .band-edge {
   position: absolute;
-  inset-inline: 0;
-  bottom: calc(100% - 1.0625rem);
-  width: 100%;
+  inset-inline-start: 0;
+  bottom: calc(100% - 1.25rem);
+  width: 7.5rem;
   height: 2.75rem;
   overflow: visible;
   fill: none;
-}
-.band-edge path {
   stroke: var(--color-line-2);
   stroke-width: 2px;
   stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
 }
 .band-edge .is-body {
   fill: var(--color-surface);
   stroke: none;
 }
-.band-edge .is-drawn {
+.band-edge .is-beat {
   stroke: var(--color-signal);
-  stroke-width: 3px;
+  stroke-width: 2.5px;
 }
 .band > h3 {
   position: relative;
   font-size: 1.1875rem;
   font-weight: 900;
 }
-.band-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-.band-clock {
-  display: flex;
-  width: 5rem;
-  flex-shrink: 0;
-  justify-content: flex-end;
-  font-size: 2.25rem;
-  font-weight: 900;
-  line-height: 1;
-}
-.band-clock.is-small {
-  font-size: 1.375rem;
-}
-.band-fade {
-  transition: opacity 0.4s ease;
-}
-.band-fade.is-dim {
-  opacity: 0.45;
-}
 .band-figures {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
 }
 .band-figures > div {
-  display: flex;
-  align-items: baseline;
-  gap: 0.625rem;
+  display: grid;
+  align-content: start;
 }
 .band-figures dt {
   order: 2;
@@ -4226,41 +4203,75 @@ textarea {
   color: var(--color-ink-2);
 }
 .band-figures dd {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.1875rem;
-  font-size: 1.5rem;
-  font-weight: 900;
-  line-height: 1.2;
-  color: var(--f);
-  transition: transform 0.35s var(--ease-monitor);
-}
-.band-figures > .is-on > dd {
-  transform: translateY(-0.125rem) scale(1.22);
-}
-.band-card {
   display: flex;
-  min-height: 7.25rem;
   align-items: center;
-  gap: 1rem;
-}
-.band-card > .card-face {
-  display: grid;
-  width: 8.5rem;
-  height: 7.25rem;
-  flex-shrink: 0;
-  align-content: center;
-  justify-items: center;
   gap: 0.25rem;
+  font-size: 1.875rem;
+  font-weight: 900;
+  line-height: 1.25;
+  color: var(--f);
 }
-.band-card b {
-  font-size: 1.25rem;
+.band-foot {
+  min-width: 0;
+  margin-inline: -0.875rem;
+  margin-bottom: -0.5rem;
+}
+.band-strip {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  scroll-padding-inline: 0.875rem;
+  scroll-snap-type: x mandatory;
+  padding-inline: 0.875rem;
+}
+.band-strip > .card-face {
+  --color-surface: var(--color-surface-2);
+  display: grid;
+  width: min(62%, 15rem);
+  flex-shrink: 0;
+  align-content: start;
+  gap: 0.25rem;
+  scroll-snap-align: start;
+  padding: 0.75rem 0.875rem 0.875rem;
+}
+.band-strip .glyph {
+  width: 6.5rem;
+  justify-self: center;
+  margin-bottom: 0.25rem;
+}
+.band-strip h4 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 1.125rem;
   font-weight: 900;
 }
-.band-card p {
-  font-weight: 700;
-  line-height: 1.55;
+.band-strip p {
+  font-size: 0.9375rem;
+  line-height: 1.5;
   color: var(--color-ink-2);
+}
+.band-dots {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.25rem;
+}
+.band-dots > button {
+  display: grid;
+  height: 1.75rem;
+  place-items: center;
+  padding-inline: 0.3125rem;
+}
+.band-dots i {
+  display: block;
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 999px;
+  background: var(--color-line-2);
+}
+.band-dots > [aria-current='true'] > i {
+  width: 1rem;
+  background: var(--color-signal);
 }
 
 .join {
@@ -4341,8 +4352,6 @@ textarea {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .band-figures dd,
-  .band-fade,
   .rank-line > i {
     transition: none;
   }

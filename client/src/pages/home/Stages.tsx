@@ -186,7 +186,7 @@ function SparksStage({ t }: { t: number }) {
   );
 }
 
-export const TRACE = {
+const TRACE = {
   alive:
     'M240 24H196l-4-3-4 3h-5l-3 3-5-22-5 27-3-8h-6l-4-4-4 4H92l-4-3-4 3h-5l-3 3-5-22-5 27-3-8h-6l-4-4-4 4H0',
   stop: 'M240 24H210l-4-3-4 3h-5l-3 3-5-22-5 27-3-8h-6l-4-4-4 4h-14l-3-2-3 2h-3l-2 2-3-9-3 11-2-4H0',
