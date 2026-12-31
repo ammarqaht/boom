@@ -122,7 +122,7 @@ export function Lobby({
       <Guide tone="signal" glyph="end" title="متى تنتهي الجولة؟">
         <div className="guide-rule is-end">
           <span>{lives > 1 ? `إذا توقف نبض ${playersWord(lives)}` : 'إذا توقف نبض أول لاعب'}</span>
-          <LivesBar lives={lives} fallen={[]} size="md" />
+          <LivesBar lives={lives} fallen={[]} />
         </div>
       </Guide>
     </div>
@@ -187,7 +187,7 @@ function Strip({ state }: { state: TeamState }) {
     if (!el || !card) return;
     const moved = Math.abs(el.scrollLeft);
     const ended = moved >= el.scrollWidth - el.clientWidth - 4;
-    setAt(ended ? cards.length - 1 : Math.round(moved / (card.offsetWidth + 12)));
+    setAt(ended ? cards.length - 1 : Math.round(moved / (card.offsetWidth + 8)));
   };
 
   return (
