@@ -1,3 +1,5 @@
+import type { CardId } from '../lib/types';
+
 /*
  * ══════════════════════════════════════════════════════════════
  * صورُ البنوك والمراحل
@@ -38,7 +40,7 @@ const BANKS = new Set([
  * رقمُ نسخة الصور: يُرفع كلما أُعيد صنعُها. ملفاتُ public تُخزَّن ساعةً
  * عند المتصفّح، فلو بقي الاسمُ نفسه لرأى من فتح الصفحة قبلُ الصورَ القديمة.
  */
-const ART_VERSION = 8;
+const ART_VERSION = 9;
 
 function Picture({ name }: { name: string }) {
   return (
@@ -59,4 +61,27 @@ export function BankArt({ id }: { id: string }) {
 
 export function LevelArt({ id }: { id: string }) {
   return <Picture name={id} />;
+}
+
+export function CardArt({
+  id,
+  live = false,
+  className = '',
+}: {
+  id: CardId;
+  live?: boolean;
+  className?: string;
+}) {
+  return (
+    <span className={`card-art ${live ? 'is-live' : ''} ${className}`} data-card={id}>
+      <img
+        src={`/art/cards/${id}.png?v=${ART_VERSION}`}
+        alt=""
+        width={256}
+        height={256}
+        draggable={false}
+        decoding="async"
+      />
+    </span>
+  );
 }

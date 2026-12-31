@@ -15,7 +15,6 @@ import { countOf } from './arabic';
 export type CardLook = {
   Icon: typeof TimePlusIcon;
   effect: string;
-  skin: string;
   ink: string;
   /** لون البطاقة متغيّراً — تُصبغ به مربّعاتُ المتجر */
   color: string;
@@ -26,7 +25,6 @@ export const CARD_LOOK: Record<CardId, CardLook> = {
   time: {
     Icon: TimePlusIcon,
     effect: 'تبدأ الجولة القادمة بـ١٥ ثانية إضافية',
-    skin: 'skin-time',
     ink: 'text-safe',
     color: 'var(--color-safe)',
     tone: 'safe',
@@ -34,7 +32,6 @@ export const CARD_LOOK: Record<CardId, CardLook> = {
   shield: {
     Icon: ShieldIcon,
     effect: 'أول ٣ إجابات خاطئة لا يُخصم عليها وقت',
-    skin: '',
     ink: 'text-signal',
     color: 'var(--color-signal)',
     tone: 'signal',
@@ -42,7 +39,6 @@ export const CARD_LOOK: Record<CardId, CardLook> = {
   revive: {
     Icon: ReviveIcon,
     effect: '٢٠ ثانية إضافية في حال توقف نبضك',
-    skin: '',
     ink: 'text-danger',
     color: 'var(--color-danger)',
     tone: 'danger',
@@ -50,7 +46,6 @@ export const CARD_LOOK: Record<CardId, CardLook> = {
   double: {
     Icon: DoubleIcon,
     effect: 'نقاط مضاعفة للجولة القادمة في حال لم يتوقف نبضك',
-    skin: 'skin-gold',
     ink: 'text-gold',
     color: 'var(--color-gold)',
     tone: 'gold',
@@ -58,7 +53,6 @@ export const CARD_LOOK: Record<CardId, CardLook> = {
   freeze: {
     Icon: SnowflakeIcon,
     effect: 'تقفل لاعباً عن الإجابة ٨ ثوانٍ في بداية الجولة',
-    skin: 'skin-frost',
     ink: 'text-frost',
     color: 'var(--color-frost)',
     tone: 'frost',
@@ -66,15 +60,13 @@ export const CARD_LOOK: Record<CardId, CardLook> = {
   steal: {
     Icon: StealIcon,
     effect: 'تأخذ ٨ ثوانٍ من لاعبٍ وتضيفها إلى نبضك',
-    skin: '',
-    ink: 'text-warn',
-    color: 'var(--color-warn)',
+    ink: 'text-steal',
+    color: 'var(--color-steal)',
     tone: 'gold',
   },
   duel: {
     Icon: DuelIcon,
     effect: 'تتحدى لاعباً أعلى منك نقاطاً، إذا أصبت أكثر تسرق منه ٧ نقاط',
-    skin: '',
     ink: 'text-danger',
     color: 'var(--color-danger)',
     tone: 'danger',
@@ -82,9 +74,8 @@ export const CARD_LOOK: Record<CardId, CardLook> = {
   mirror: {
     Icon: MirrorIcon,
     effect: 'تردّ التجميد والسرقة على من أرسلها',
-    skin: '',
-    ink: 'text-signal',
-    color: 'var(--color-signal)',
+    ink: 'text-silver',
+    color: 'var(--color-silver)',
     tone: 'signal',
   },
 };

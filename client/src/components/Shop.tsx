@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type { CardId, Shop as ShopData } from '../lib/types';
 import { ask } from '../lib/socket';
+import { CardArt } from './art';
 import { toast } from './ui';
 import { CheckIcon, RestoreIcon, SnowflakeIcon, SparkIcon } from './icons';
 import { ATTACK_DONE, CARD_LOOK, sparksWord } from '../lib/cards';
@@ -126,10 +127,11 @@ export function Shop({ shop }: { shop: ShopData }) {
               {...press(card.id)}
               onClick={() => (press.fired() ? undefined : tap(card))}
               onContextMenu={(e) => e.preventDefault()}
-              className={`shop-tile flex select-none ${
+              data-card={card.id}
+              className={`shop-tile card-face flex select-none ${
                 wide
-                  ? 'col-span-3 min-h-[104px] flex-row items-center justify-start gap-3 px-3.5 text-right'
-                  : 'col-span-2 aspect-[5/6] flex-col items-center justify-center gap-2 px-1.5'
+                  ? 'is-side col-span-3 min-h-[104px] flex-row items-center justify-start gap-2.5 px-3 text-right'
+                  : 'col-span-2 min-h-[132px] flex-col items-center justify-center gap-1 px-1.5'
               } ${owned ? 'is-owned' : ''} ${
                 closed && !owned
                   ? 'opacity-40'
@@ -142,12 +144,6 @@ export function Shop({ shop }: { shop: ShopData }) {
               style={{ '--c': look.color } as CSSProperties}
               aria-label={`${card.name}، ${card.price} ${sparksWord(card.price)}، بقيت ${card.left}`}
             >
-              {/* الأيقونةُ علامةٌ مائية كبيرة في الركن — تُعرف بها البطاقة من بُعد */}
-              <look.Icon
-                size={92}
-                className="pointer-events-none absolute -bottom-5 -left-5 -rotate-12 opacity-[0.12]"
-                style={{ color: 'var(--c)' }}
-              />
               {/* ما بقي من مرّاتها: رقمٌ في الركن لا جملة */}
               <span className="tnum absolute top-2 left-2 flex size-[22px] items-center justify-center rounded-full bg-ground/70 text-[11px] font-black text-ink">
                 {card.left}
@@ -175,26 +171,18 @@ export function Shop({ shop }: { shop: ShopData }) {
                     <CheckIcon size={12} strokeWidth={3.5} />
                   </span>
                 ))}
-              <span
-                className="flex size-[52px] items-center justify-center rounded-[16px]"
-                style={{
-                  color: 'var(--c)',
-                  background: 'color-mix(in srgb, var(--c) 18%, transparent)',
-                }}
-              >
-                <look.Icon size={28} />
-              </span>
+              <CardArt id={card.id} live={owned} className="size-[64px]" />
               <span className={wide ? 'flex min-w-0 flex-col items-start gap-1' : 'contents'}>
                 <b className="text-[15px] leading-tight font-black">{card.name}</b>
                 <span
                   className="tnum flex items-center gap-1 text-[14px] font-black"
-                  style={{ color: card.affordable || owned ? 'var(--c)' : 'var(--color-muted)' }}
+                  style={{ color: card.affordable || owned ? 'inherit' : 'var(--color-muted)' }}
                 >
                   {card.used && !owned ? (
                     <span className="text-[12px] font-bold text-muted">استُنفدت</span>
                   ) : (
                     <>
-                      <SparkIcon size={13} />
+                      <SparkIcon size={13} className="text-gold" />
                       {card.price}
                     </>
                   )}
@@ -333,15 +321,7 @@ function CardSheet({
       >
         <span className="mx-auto mt-2.5 h-1.5 w-11 rounded-full bg-line-2" aria-hidden="true" />
         <div className="flex items-start gap-3.5 px-5 pt-4 pb-4">
-          <span
-            className="flex size-14 shrink-0 items-center justify-center rounded-[18px]"
-            style={{
-              color: 'var(--c)',
-              background: 'color-mix(in srgb, var(--c) 18%, transparent)',
-            }}
-          >
-            <look.Icon size={30} />
-          </span>
+          <CardArt id={card.id} live className="size-[76px]" />
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-2">
               <b className="text-xl font-black">{card.name}</b>

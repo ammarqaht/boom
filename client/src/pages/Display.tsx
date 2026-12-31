@@ -5,6 +5,7 @@ import { projectRoom, roomTicking, useProjected } from '../lib/clock';
 import type { CardEvent, CardId, PublicTeam, RoomState } from '../lib/types';
 import { CARD_LOOK } from '../lib/cards';
 import { EffectBadges } from '../components/effects';
+import { HomeLink } from '../components/pulse';
 import { DuelStage } from '../components/duel';
 import { LivesBar, playersWord } from '../components/lives';
 import {
@@ -101,6 +102,7 @@ export default function Display() {
   if (!room) {
     return (
       <FormPage title="شاشة العرض">
+        <HomeLink />
         <Card className="grid gap-4">
           <Field label="رمز الغرفة">
             <Input
@@ -575,8 +577,6 @@ function Channel({
               : 'bg-surface shadow-[inset_0_0_0_1px_var(--color-line)]'
       } ${dying ? 'alarm-channel' : ''}`}
     >
-      <span className="bg-state absolute inset-y-0 start-0 z-[1] w-1" aria-hidden="true" />
-
       <div
         className={`tnum relative text-center text-[36px] font-light ${
           leader && !team.flatlined ? 'font-black text-signal' : 'text-faint'
@@ -940,7 +940,6 @@ function CompactChannel({
               : 'bg-surface shadow-[inset_0_0_0_1px_var(--color-line)]'
       } ${dying ? 'alarm-channel' : ''}`}
     >
-      <span className="bg-state absolute inset-y-0 start-0 z-[1] w-1" aria-hidden="true" />
       {/* المجرى خلفيةٌ في غلافٍ مطلق: ‎.lane‎ تفرض موضعها النسبيّ فلا يُطلَق هو نفسه */}
       {!team.waiting && (
         <span className="pointer-events-none absolute inset-0 opacity-30" aria-hidden="true">
@@ -1060,8 +1059,6 @@ function PhoneChannel({
               : 'bg-surface shadow-[inset_0_0_0_1px_var(--color-line)]'
       } ${dying ? 'alarm-channel' : ''}`}
     >
-      <span className="bg-state absolute inset-y-0 start-0 z-[1] w-1" aria-hidden="true" />
-
       <div
         className={`tnum relative text-center text-[24px] ${
           leader && !team.flatlined ? 'font-black text-signal' : 'font-light text-faint'

@@ -116,7 +116,7 @@ export const HourglassIcon = (p: IconProps) => (
 );
 
 export const SnowflakeIcon = (p: IconProps) => (
-  <Icon {...p}><path d="M12 2v20M2 12h20" /><path d="M12 2l-2.5 2.5M12 2l2.5 2.5M12 22l-2.5-2.5M12 22l2.5-2.5" /><path d="M2 12l2.5-2.5M2 12l2.5 2.5M22 12l-2.5-2.5M22 12l2.5 2.5" /><path d="M5 5l3.5 3.5M19 5l-3.5 3.5M5 19l3.5-3.5M19 19l-3.5-3.5" /></Icon>
+  <Icon {...p}><path d="M12 2L12 22M9 3.3L12 6 15 3.3M3.3 7L20.7 17M3 10.2L6.8 9 6 5.1M3.3 17L20.7 7M6 18.9L6.8 15 3 13.8M15 20.7L12 18 9 20.7M21 13.8L17.2 15 18 18.9M18 5.1L17.2 9 21 10.2" /></Icon>
 );
 
 export const MultiplyIcon = ({ size = 20, ...props }: IconProps) => (

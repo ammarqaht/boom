@@ -41,6 +41,7 @@ import {
   RefreshIcon,
   RestartIcon,
   ScreenIcon,
+  SlidersIcon,
   FlatlineIcon,
   HourglassIcon,
   SnowflakeIcon,
@@ -65,7 +66,7 @@ import {
   TheEnd,
   useReorderSlide,
 } from '../components/game';
-import { PulseLink, PulseTabs, useCut } from '../components/pulse';
+import { HomeLink, PulseTabs, useCut } from '../components/pulse';
 import { countOf } from '../lib/arabic';
 
 const SESSION_KEY = 'nabda:admin';
@@ -208,6 +209,8 @@ export default function Admin() {
   );
   const [roomName, setRoomName] = useState(() => loadSetup().name ?? '');
   const cut = useCut();
+  const nameField = useRef<HTMLInputElement>(null);
+  const [nameless, setNameless] = useState(false);
   const creating = useRef(false);
   const wide = useWide();
   const [feed, setFeed] = useState<FeedItem[]>([]);
@@ -299,6 +302,12 @@ export default function Admin() {
   /* ثوابت الجولة لا تُرسل: السيرفر يطبّق قيمه الافتراضية */
   const createRoom = async () => {
     if (creating.current) return;
+    if (!roomName.trim()) {
+      nameField.current?.focus({ preventScroll: true });
+      nameField.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      setNameless(true);
+      return;
+    }
     creating.current = true;
     setError('');
     const res = await ask<{ code: string; adminKey: string; state: RoomState }>(
@@ -339,11 +348,17 @@ export default function Admin() {
        * وزرُّ الإنشاء مثبّتٌ في ذيلها يُرى من أيّ موضعٍ فيها.
        */
       <div className="create">
+        <HomeLink />
         <header className="create-head">
           <Wordmark className="text-3xl sm:text-5xl" />
           <input
+            ref={nameField}
             value={roomName}
-            onChange={(event) => setRoomName(event.target.value)}
+            onChange={(event) => {
+              setRoomName(event.target.value);
+              setNameless(false);
+            }}
+            aria-invalid={nameless}
             placeholder="اسم الغرفة"
             aria-label="اسم الغرفة"
             maxLength={40}
@@ -386,23 +401,9 @@ export default function Admin() {
 
         <footer className="create-dock">
           <ErrorNote>{error}</ErrorNote>
-          <div className="create-doors">
-            <PulseLink
-              to="/"
-              aria-label="الصفحة الرئيسية"
-              title="الصفحة الرئيسية"
-              className="tap flex w-13 items-center justify-center rounded-chip text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line-2)] hover:bg-surface-2"
-            >
-              <ArrowIcon size={18} className="-scale-x-100" />
-            </PulseLink>
-            <Button
-              size="lg"
-              onClick={createRoom}
-              disabled={bankIds.length === 0 || !roomName.trim()}
-            >
-              أنشئ الغرفة
-            </Button>
-          </div>
+          <Button size="lg" onClick={createRoom} disabled={bankIds.length === 0}>
+            أنشئ الغرفة
+          </Button>
         </footer>
       </div>
     );
@@ -445,6 +446,20 @@ const STATUS: Record<RoomState['status'], string> = {
   finished: 'انتهت اللعبة',
 };
 
+const HOLD_MS = 2600;
+
+function useHold() {
+  const [holding, setHolding] = useState(false);
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const hold = () => {
+    window.clearTimeout(timer.current);
+    setHolding(true);
+    timer.current = window.setTimeout(() => setHolding(false), HOLD_MS);
+  };
+  return [holding, hold] as const;
+}
+
 type ConsoleTab = 'players' | 'score' | 'questions' | 'room';
 
 function Console({
@@ -481,7 +496,7 @@ function Console({
   const wide = useWide();
   const desk = useWide('(min-width: 1280px)');
   const [tab, setTab] = useState<ConsoleTab>('players');
-  const [openTeam, setOpenTeam] = useState<string | null>(null);
+  const [holding, hold] = useHold();
   useRoundEndToast(room);
 
   /*
@@ -495,11 +510,12 @@ function Console({
     return b.timeMs - a.timeMs || b.score - a.score;
   });
   const held = useRef<string[]>([]);
-  const opened = room.teams.some((t) => t.id === openTeam) && !wide;
-  if (!opened) held.current = sorted.map((t) => t.id);
-  const ranked = opened
-    ? [...sorted].sort((a, b) => held.current.indexOf(a.id) - held.current.indexOf(b.id))
-    : sorted;
+  if (!holding) held.current = sorted.map((t) => t.id);
+  const seat = (id: string) => {
+    const at = held.current.indexOf(id);
+    return at < 0 ? Infinity : at;
+  };
+  const ranked = holding ? [...sorted].sort((a, b) => seat(a.id) - seat(b.id) || 0) : sorted;
   const joined = useRef(new Map<string, number>());
   const byJoin = useMemo(() => {
     for (const t of room.teams) {
@@ -648,8 +664,7 @@ function Console({
               running={live}
               inRound={live || room.status === 'countdown' || room.status === 'paused'}
               wide={wide}
-              open={team.id === openTeam}
-              onOpen={() => setOpenTeam((now) => (now === team.id ? null : team.id))}
+              onHold={hold}
               onAdjust={(seconds) => send('admin:adjustTime', { teamId: team.id, seconds })}
               onRemove={() => send('admin:removeTeam', { teamId: team.id })}
             />
@@ -663,19 +678,38 @@ function Console({
     <Panel title="روابط الغرفة" tour="links">
       <div className="grid gap-1.5">
         <LinkRow
-          icon={<UsersIcon size={15} />}
-          label="رابط اللاعبين"
-          onCopy={() => copy(playUrl, 'رابط اللاعبين')}
-        />
+          icon={<UsersIcon size={16} />}
+          label="اللاعبون"
+          url={playUrl}
+          onCopy={(url) => copy(url, 'رابط اللاعبين')}
+        >
+          {'share' in navigator && (
+            <button
+              type="button"
+              className={LINK_ACT}
+              onClick={() =>
+                void navigator.share({ title: room.name, url: playUrl }).catch(() => {})
+              }
+            >
+              شارك
+            </button>
+          )}
+        </LinkRow>
         <LinkRow
-          icon={<ScreenIcon size={15} />}
-          label="رابط شاشة العرض"
-          onCopy={() => copy(displayUrl, 'رابط شاشة العرض')}
-        />
+          icon={<ScreenIcon size={16} />}
+          label="شاشة العرض"
+          url={displayUrl}
+          onCopy={(url) => copy(url, 'رابط شاشة العرض')}
+        >
+          <a href={displayUrl} target="_blank" rel="noopener" className={LINK_ACT}>
+            افتح
+          </a>
+        </LinkRow>
         <LinkRow
-          icon={<HistoryIcon size={15} />}
-          label="رابط المنظّم"
-          onCopy={() => copy(adminUrl, 'رابط المنظّم')}
+          icon={<SlidersIcon size={16} />}
+          label="المنظّم"
+          url={adminUrl}
+          onCopy={(url) => copy(url, 'رابط المنظّم')}
         />
       </div>
     </Panel>
@@ -1200,7 +1234,7 @@ const CONSOLE_TOUR: TourStep[] = [
   {
     target: 'links',
     title: 'روابط الغرفة',
-    body: 'انسخ رابط شاشة العرض للبروجكتر، ورابط اللاعبين إن لم يمسحوا الرمز.',
+    body: 'افتح شاشة العرض على البروجكتر، وأرسل رابط اللاعبين لمن لم يمسح الرمز.',
   },
   {
     target: 'round',
@@ -1777,54 +1811,50 @@ function Invite({ code, url, name }: { code: string; url: string; name: string }
   );
 }
 
-/** سطر رابط: اسمه ونسخه — ولا يُعرض الرابط نفسه فلا يزدحم العمود */
+const LINK_ACT =
+  'flex h-10 shrink-0 items-center gap-1.5 rounded-chip px-3 text-[13.5px] font-bold text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line-2)] transition hover:bg-surface-2 active:scale-95';
+
 function LinkRow({
   icon,
   label,
-  hint,
+  url,
   onCopy,
+  children,
 }: {
   icon: ReactNode;
   label: string;
-  hint?: string;
-  onCopy: () => void;
+  url: string;
+  onCopy: (url: string) => void;
+  children?: ReactNode;
 }) {
-  /*
-   * النسخُ فعلٌ بلا أثرٍ ظاهر: الحافظة لا تُرى، فمن ضغط لا يدري أنُسخ أم
-   * لا فيضغط ثانيةً وثالثة. فيُقال له في الزرّ نفسه — لا في ركنٍ بعيد.
-   */
   const [done, setDone] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const copy = () => {
+    onCopy(url);
+    setDone(true);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setDone(false), 1600);
+  };
 
   return (
-    <button
-      type="button"
-      onClick={() => {
-        onCopy();
-        setDone(true);
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => setDone(false), 1600);
-      }}
-      className={`flex w-full items-center min-h-11 gap-2.5 rounded-chip px-2 text-right transition ${
-        done ? 'bg-safe-2' : 'hover:bg-surface-2'
-      }`}
-    >
-      <span className={`shrink-0 ${done ? 'text-safe-ink' : 'text-signal-ink'}`}>{icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-bold sm:text-[13.5px]">
-          {done ? 'نُسخ الرابط' : label}
-        </span>
-        {hint && !done && (
-          <span className="block text-[11px] font-medium text-danger sm:text-[11.5px]">{hint}</span>
-        )}
+    <div className="flex min-h-12 items-center gap-2 px-1">
+      <span className="shrink-0 text-signal-ink">{icon}</span>
+      <span className="min-w-0 flex-1 truncate text-[15px] font-bold sm:text-[13.5px]">
+        {label}
       </span>
-      {done ? (
-        <CheckIcon size={15} className="shrink-0 text-safe-ink" />
-      ) : (
-        <CopyIcon size={15} className="shrink-0 text-faint" />
-      )}
-    </button>
+      {children}
+      <button
+        type="button"
+        onClick={copy}
+        aria-label={`انسخ رابط ${label}`}
+        className={done ? `${LINK_ACT} !bg-safe-2 !text-safe-ink` : LINK_ACT}
+      >
+        {done ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
+        {done ? 'نُسخ' : 'انسخ'}
+      </button>
+    </div>
   );
 }
 
@@ -1840,8 +1870,7 @@ function TeamRow({
   running,
   inRound,
   wide,
-  open,
-  onOpen,
+  onHold,
   onAdjust,
   onRemove,
 }: {
@@ -1851,8 +1880,7 @@ function TeamRow({
   /** جولةٌ قائمة (استعداد أو جريان أو إيقاف) — فيها تُقرأ شارات البطاقات */
   inRound: boolean;
   wide: boolean;
-  open: boolean;
-  onOpen: () => void;
+  onHold: () => void;
   onAdjust: (seconds: number) => void;
   onRemove: () => void;
 }) {
@@ -1905,22 +1933,26 @@ function TeamRow({
     </div>
   );
 
-  const buttons = (
-    <div className="flex shrink-0 items-center gap-1.5">
-      <IconButton title="أضف ٥ ثوانٍ" onClick={() => onAdjust(5)}>
-        <PlusIcon size={14} strokeWidth={2.6} />
-      </IconButton>
-      <IconButton title="اخصم ٥ ثوانٍ" onClick={() => onAdjust(-5)}>
-        <MinusIcon size={14} strokeWidth={2.6} />
-      </IconButton>
-      <ConfirmButton
-        bare
-        tone="icon"
-        label={`اطرد ${team.name}`}
-        glyph={<CloseIcon size={14} strokeWidth={2.6} />}
-        onConfirm={onRemove}
-      />
-    </div>
+  const adjust = (seconds: number) => (
+    <button
+      type="button"
+      dir="ltr"
+      onClick={() => onAdjust(seconds)}
+      aria-label={seconds > 0 ? 'أضف 5 ثوان' : 'اخصم 5 ثوان'}
+      className="tnum flex size-11 shrink-0 items-center justify-center rounded-chip text-[15px] font-black text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line-2)] transition hover:bg-surface-2 active:scale-90 active:bg-surface-2"
+    >
+      {seconds > 0 ? '+5' : '−5'}
+    </button>
+  );
+
+  const remove = (
+    <ConfirmButton
+      bare
+      tone="icon"
+      label={`اطرد ${team.name}`}
+      glyph={<CloseIcon size={16} strokeWidth={2.4} />}
+      onConfirm={onRemove}
+    />
   );
 
   const lane = (
@@ -1929,7 +1961,7 @@ function TeamRow({
       running={running}
       flatlined={team.flatlined}
       size="sm"
-      className="relative h-[30px] sm:h-[38px]"
+      className="relative h-11 min-w-0 flex-1"
     />
   );
 
@@ -1937,66 +1969,43 @@ function TeamRow({
     return (
       <div
         data-row={team.id}
+        onPointerDown={onHold}
         style={stateStyle(level, team.timeMs)}
-        className={`relative grid min-h-[74px] shrink-0 py-2 grid-cols-[30px_minmax(120px,230px)_104px_minmax(0,1fr)_auto] items-center gap-3.5 overflow-hidden px-3.5 ${skin}`}
+        className={`relative grid min-h-[74px] shrink-0 grid-cols-[30px_minmax(120px,230px)_104px_minmax(0,1fr)_auto] items-center gap-3.5 overflow-hidden px-3.5 py-2 ${skin}`}
       >
-        <span className="bg-state absolute inset-y-0 start-0 z-[1] w-1" aria-hidden="true" />
         <div className="tnum relative text-center text-[17px] font-light text-faint">{rank}</div>
         <div className="relative">{name}</div>
         <div className="relative">{time}</div>
-        {lane}
-        <div className="relative">{buttons}</div>
+        <div className="relative flex min-w-0 items-center gap-2">
+          {adjust(-5)}
+          {lane}
+          {adjust(5)}
+        </div>
+        <div className="relative">{remove}</div>
       </div>
     );
   }
 
-  const act =
-    'tnum h-11 rounded-chip text-[15px] font-black text-ink shadow-[inset_0_0_0_1px_var(--color-line-2)] transition active:scale-95 active:bg-surface-2';
-
   return (
     <div
       data-row={team.id}
+      onPointerDown={onHold}
       style={stateStyle(level, team.timeMs)}
-      className={`relative overflow-hidden ${skin}`}
+      className={`relative grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-x-2 gap-y-1.5 overflow-hidden p-2 ${skin}`}
     >
-      <span className="bg-state absolute inset-y-0 start-0 z-[1] w-1" aria-hidden="true" />
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-expanded={open}
-        className="relative grid w-full grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-2 px-3.5 py-2.5 text-start"
-      >
-        <span className="tnum text-center text-[15px] font-light text-faint">{rank}</span>
+      <span className="tnum text-center text-lg font-light text-faint">{rank}</span>
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5">
         {name}
         <b
           className={`tnum text-2xl leading-none font-black ${team.flatlined ? 'text-danger' : team.waiting ? 'text-faint' : 'ink-state'}`}
         >
           {team.waiting ? '-' : formatTime(team.timeMs)}
         </b>
-        <span className="col-span-3 block">{lane}</span>
-      </button>
-      {open && (
-        <div className="rise-in relative grid grid-cols-3 gap-2 px-3.5 pb-3">
-          <button type="button" className={act} onClick={() => onAdjust(5)} aria-label="أضف 5 ثوان">
-            +5
-          </button>
-          <button
-            type="button"
-            className={act}
-            onClick={() => onAdjust(-5)}
-            aria-label="اخصم 5 ثوان"
-          >
-            −5
-          </button>
-          <ConfirmButton
-            bare
-            tone="remove"
-            label={`اطرد ${team.name}`}
-            glyph="طرد"
-            onConfirm={onRemove}
-          />
-        </div>
-      )}
+      </div>
+      {remove}
+      {adjust(-5)}
+      {lane}
+      {adjust(5)}
     </div>
   );
 }

@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import type { CSSProperties } from 'react';
 import type { CardId } from '../../lib/types';
 import { CARD_LOOK } from '../../lib/cards';
+import { CardArt } from '../../components/art';
+import { SparkIcon } from '../../components/icons';
 import { Lane } from '../../components/game';
 import { formatTime } from '../../components/ui';
-import { CATALOG, arabic, countWord } from './demo';
-import { tap, useInView, useLoop, usePageVisible } from './hooks';
+import { CATALOG, arabic } from './demo';
+import { tap, useInView, usePageVisible, useReel, wrap } from './hooks';
 
 const SPEED = 2.5;
-const PERIOD = 6800;
 const JOLT_G = 3000;
 
 type Side = {
@@ -19,13 +20,20 @@ type Side = {
   mark?: CardId;
   pts?: string;
 };
-type Hit = { side: 'you' | 'rival'; at: number; tone: 'up' | 'down' | 'hold'; text?: string; icon?: CardId };
+type Hit = {
+  side: 'you' | 'rival';
+  at: number;
+  tone: 'up' | 'down' | 'hold';
+  text?: string;
+  icon?: CardId;
+};
 type Scene = { you: Side; rival: Side; hits: Hit[] };
 
 const sec = (n: number) => arabic(n);
 
-const SCENES: Record<CardId, { still: number; at: (g: number) => Scene }> = {
+const SCENES: Record<CardId, { long: number; still: number; at: (g: number) => Scene }> = {
   time: {
+    long: 11000,
     still: 6000,
     at: (g) => ({
       you: { ms: 18000 - g + (g >= 1500 ? 15000 : 0), mark: 'time' },
@@ -34,6 +42,7 @@ const SCENES: Record<CardId, { still: number; at: (g: number) => Scene }> = {
     }),
   },
   shield: {
+    long: 15500,
     still: 7500,
     at: (g) => ({
       you: { ms: 22000 - g - (g >= 12000 ? 3000 : 0), mark: g < 12000 ? 'shield' : undefined },
@@ -47,6 +56,7 @@ const SCENES: Record<CardId, { still: number; at: (g: number) => Scene }> = {
     }),
   },
   revive: {
+    long: 13000,
     still: 10500,
     at: (g) => ({
       you:
@@ -60,14 +70,20 @@ const SCENES: Record<CardId, { still: number; at: (g: number) => Scene }> = {
     }),
   },
   double: {
+    long: 15000,
     still: 13000,
     at: (g) => ({
-      you: { ms: 22000 - g, gold: true, pts: g >= 11000 ? `${sec(4)} × ${sec(2)} = ${sec(8)}` : undefined },
+      you: {
+        ms: 22000 - g,
+        gold: true,
+        pts: g >= 11000 ? `${sec(4)} × ${sec(2)} = ${sec(8)}` : undefined,
+      },
       rival: { ms: 20000 - g, pts: g >= 11000 ? sec(3) : undefined },
       hits: [],
     }),
   },
   freeze: {
+    long: 13000,
     still: 5000,
     at: (g) => ({
       you: { ms: 20000 - g },
@@ -76,6 +92,7 @@ const SCENES: Record<CardId, { still: number; at: (g: number) => Scene }> = {
     }),
   },
   steal: {
+    long: 11000,
     still: 6000,
     at: (g) => ({
       you: { ms: 18000 - g + (g >= 4000 ? 8000 : 0) },
@@ -87,19 +104,28 @@ const SCENES: Record<CardId, { still: number; at: (g: number) => Scene }> = {
     }),
   },
   duel: {
+    long: 15000,
     still: 13000,
     at: (g) => {
-      /* كلُّ ثلاث ثوانٍ إصابة: أنت أسرع قليلاً، فتغلب بثلاثٍ مقابل اثنتين */
       const mine = Math.min(3, Math.floor(g / 2800));
       const theirs = Math.min(2, Math.floor(g / 4200));
       return {
-        you: { ms: 22000 - g, mark: 'duel', pts: g >= 11000 ? `+${sec(5)}` : `${sec(mine)}:${sec(theirs)}` },
-        rival: { ms: 22000 - g, mark: 'duel', pts: g >= 11000 ? sec(0) : `${sec(theirs)}:${sec(mine)}` },
+        you: {
+          ms: 22000 - g,
+          mark: 'duel',
+          pts: g >= 11000 ? `+${sec(5)}` : `${sec(mine)}:${sec(theirs)}`,
+        },
+        rival: {
+          ms: 22000 - g,
+          mark: 'duel',
+          pts: g >= 11000 ? sec(0) : `${sec(theirs)}:${sec(mine)}`,
+        },
         hits: [],
       };
     },
   },
   mirror: {
+    long: 14000,
     still: 6000,
     at: (g) => ({
       you: { ms: 20000 - g, mark: g < 4000 ? 'mirror' : undefined },
@@ -148,68 +174,64 @@ function Row({ name, side, hits, g }: { name: string; side: Side; hits: Hit[]; g
   );
 }
 
+const FRAMES = CATALOG.map(({ id }) => ({
+  long: SCENES[id].long / SPEED,
+  still: SCENES[id].still / SPEED,
+}));
+const HALF = CATALOG.length / 2;
+
 export function CardLab() {
-  const [card, setCard] = useState<CardId>('time');
   const [box, inView] = useInView<HTMLDivElement>();
   const visible = usePageVisible();
-  const scene = SCENES[card];
-  const t = useLoop(inView && visible, PERIOD, scene.still / SPEED, card);
+  const { at, t, pick } = useReel(inView && visible, FRAMES);
+  const card = CATALOG[wrap(at, CATALOG.length)];
   const g = t * SPEED;
-  const now = scene.at(g);
-  const meta = CATALOG.find((c) => c.id === card)!;
-  const look = CARD_LOOK[card];
+  const now = SCENES[card.id].at(g);
 
   return (
     <div ref={box} className="lab">
-      <div className="lab-stage">
-        <div className="flex flex-col gap-2">
-          <Row name="أنت" side={now.you} hits={now.hits.filter((h) => h.side === 'you')} g={g} />
-          <Row name="الخصم" side={now.rival} hits={now.hits.filter((h) => h.side === 'rival')} g={g} />
-        </div>
-        <div key={card} className="lab-read rise-in" aria-live="polite">
-          <span className={`lab-big ${look.ink}`}>
-            <look.Icon size={30} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-2xl font-black">{meta.name}</h3>
-            <p className="mt-1 font-bold text-ink-2">{look.effect}</p>
-          </div>
-          <div className="lab-stats">
-            <span>
-              <b className="tnum">{arabic(meta.price)}</b>
-              {countWord(meta.price, 'شرارة', 'شرارتان', 'شرارات')}
-            </span>
-            <span>
-              <b className="tnum">{arabic(meta.limit)}</b>
-              {countWord(meta.limit, 'مرّة', 'مرّتان', 'مرّات')}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <div className="lab-deck" role="group" aria-label="البطاقات">
-        {CATALOG.map((c) => {
-          const l = CARD_LOOK[c.id];
-          const on = c.id === card;
+      <div className="lab-ring" role="group" aria-label="البطاقات">
+        {CATALOG.map((c, i) => {
+          const away = wrap(i - at + HALF, CATALOG.length) - HALF;
+          const lap = Math.floor((i - at + HALF) / CATALOG.length);
+          const far = Math.abs(away);
           return (
             <button
-              key={c.id}
+              key={`${c.id}${lap}`}
               type="button"
-              aria-pressed={on}
+              aria-pressed={away === 0}
+              aria-label={c.name}
+              tabIndex={far > 2 ? -1 : 0}
+              data-card={c.id}
+              className={`lab-card card-face ${away === 0 ? 'is-lit' : ''} ${far > 2 ? 'is-away' : ''}`}
+              style={{ '--c': CARD_LOOK[c.id].color, '--d': away, '--far': far } as CSSProperties}
               onClick={() => {
                 tap();
-                setCard(c.id);
+                pick(at + away);
               }}
-              className={`tap lab-card ${l.skin} ${on ? 'is-on' : ''}`}
             >
-              <span className={l.ink}>
-                <l.Icon size={24} />
-              </span>
+              <CardArt id={c.id} live={away === 0 && inView} className="lab-art" />
               <span className="lab-card-name">{c.name}</span>
-              <span className="lab-card-price tnum">{arabic(c.price)}</span>
+              <span className="lab-card-price tnum">
+                <SparkIcon size={14} />
+                {arabic(c.price)}
+              </span>
             </button>
           );
         })}
+      </div>
+
+      <div className="lab-stage">
+        <p key={card.id} className="lab-effect rise-in">
+          {CARD_LOOK[card.id].effect}
+        </p>
+        <Row name="أنت" side={now.you} hits={now.hits.filter((h) => h.side === 'you')} g={g} />
+        <Row
+          name="الخصم"
+          side={now.rival}
+          hits={now.hits.filter((h) => h.side === 'rival')}
+          g={g}
+        />
       </div>
     </div>
   );

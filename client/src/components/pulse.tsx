@@ -334,18 +334,11 @@ export function PulseLink({
   );
 }
 
-/**
- * طريقُ العودة إلى الصفحة الرئيسية تحت زرّ الدخول أو الإنشاء: من فتح
- * البابَ الخطأ يرجع بضغطة، لا بزرّ الرجوع في المتصفّح يخمّن أين يقع.
- */
 export function HomeLink() {
   return (
-    <PulseLink
-      to="/"
-      className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-chip py-3 text-[14px] font-bold text-muted transition hover:bg-surface-2 hover:text-ink"
-    >
-      <ArrowIcon size={16} className="-scale-x-100" />
-      الصفحة الرئيسية
+    <PulseLink to="/" className="tap home-link">
+      <ArrowIcon size={18} className="-scale-x-100" />
+      الرئيسية
     </PulseLink>
   );
 }

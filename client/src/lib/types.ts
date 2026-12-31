@@ -294,4 +294,4 @@ export interface Bank {
   count: number;
 }
 
-export type Ack<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+export type Ack<T = object> = ({ ok: true } & T) | { ok: false; error: string; offline?: boolean };

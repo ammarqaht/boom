@@ -48,6 +48,7 @@ import {
   useTheme,
   type MenuAction,
 } from '../components/ui';
+import { CardArt } from '../components/art';
 import { HomeLink } from '../components/pulse';
 import {
   ExitIcon,
@@ -143,6 +144,9 @@ export default function Play() {
   const [code, setCode] = useState(params.get('code')?.toUpperCase() ?? '');
   const [name, setName] = useState('');
   const [real, setReal] = useState('');
+  const [found, setFound] = useState('');
+  const [miss, setMiss] = useState('');
+  const nameField = useRef<HTMLInputElement>(null);
   const [flash, setFlash] = useState<{ key: number; correct: boolean } | null>(null);
   // القفل مرتبط بمعرّف السؤال لا بقيمة منطقية:
   // وصول سؤال جديد يفكّه تلقائياً حتى لو ضاع ردّ السيرفر.
@@ -285,6 +289,23 @@ export default function Play() {
     return () => clearTimeout(timer);
   }, [reveal]);
 
+  const wanted = !state && code.length === 4 ? code : '';
+  useEffect(() => {
+    setFound('');
+    setMiss('');
+    if (!wanted) return;
+    let live = true;
+    void ask<{ name: string }>('room:find', { code: wanted }).then((res) => {
+      if (!live || (!res.ok && res.offline)) return;
+      if (!res.ok) return setMiss(res.error);
+      setFound(res.name);
+      nameField.current?.focus({ preventScroll: true });
+    });
+    return () => {
+      live = false;
+    };
+  }, [wanted]);
+
   const join = async () => {
     setError('');
     setBusy(true);
@@ -405,6 +426,7 @@ export default function Play() {
   if (!state) {
     return (
       <FormPage title="انضمام لاعب">
+        <HomeLink />
         <Card className="grid gap-4">
           <Field label="رمز الغرفة">
             <Input
@@ -415,6 +437,17 @@ export default function Play() {
               autoCapitalize="characters"
               className="tnum text-center text-3xl tracking-[0.4em]"
             />
+            {found && (
+              <span className="thump mt-2.5 flex items-center justify-center gap-1.5 text-lg font-black text-safe-ink">
+                <CheckIcon size={18} />
+                {found}
+              </span>
+            )}
+            {miss && (
+              <span className="thump mt-2.5 block text-center font-black text-danger-ink">
+                {miss}
+              </span>
+            )}
           </Field>
           {/*
            * اسمان: المستعارُ يُلعب به ويراه الجميع، والحقيقيُّ للمنظّم وحده حتى
@@ -422,6 +455,7 @@ export default function Play() {
            */}
           <Field label="اسمك في اللعبة">
             <Input
+              ref={nameField}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="الظلّ"
@@ -441,11 +475,10 @@ export default function Play() {
           <Button
             size="lg"
             onClick={join}
-            disabled={busy || code.length < 4 || !name.trim() || !real.trim()}
+            disabled={busy || code.length < 4 || !!miss || !name.trim() || !real.trim()}
           >
             {busy ? 'جارٍ الانضمام…' : 'انضمّ'}
           </Button>
-          <HomeLink />
         </Card>
       </FormPage>
     );
@@ -1608,36 +1641,19 @@ function LobbyGuide({
               <div
                 key={card.id}
                 data-strip-card
-                className="shop-tile flex w-[64%] max-w-[230px] shrink-0 snap-start flex-col gap-1.5 p-3.5"
-                style={{ '--c': look.color } as CSSProperties}
+                data-card={card.id}
+                className="card-face is-side flex w-[64%] max-w-[230px] shrink-0 snap-start flex-col gap-1.5 p-3.5"
+                style={{ '--c': look.color, '--py': '30%' } as CSSProperties}
               >
-                <look.Icon
-                  size={64}
-                  className="pointer-events-none absolute -bottom-3 -left-3 -rotate-12 opacity-[0.12]"
-                  style={{ color: 'var(--c)' }}
-                />
-                <span className="flex items-center justify-between">
-                  <span
-                    className="flex size-8 items-center justify-center rounded-[10px]"
-                    style={{
-                      color: 'var(--c)',
-                      background: 'color-mix(in srgb, var(--c) 18%, transparent)',
-                    }}
-                  >
-                    <look.Icon size={17} />
-                  </span>
-                  <span
-                    className="tnum flex items-center gap-0.5 text-[13px] font-black"
-                    style={{ color: 'var(--c)' }}
-                  >
-                    <SparkIcon size={11} />
+                <span className="flex items-start justify-between">
+                  <CardArt id={card.id} className="size-[68px]" />
+                  <span className="tnum flex items-center gap-1 text-[15px] font-black">
+                    <SparkIcon size={13} className="text-gold" />
                     {card.price}
                   </span>
                 </span>
-                <b className="relative text-[14px] font-black">{card.name}</b>
-                <span className="relative text-[12.5px] leading-snug text-ink-2">
-                  {look.effect}
-                </span>
+                <b className="text-[16px] font-black">{card.name}</b>
+                <span className="text-[13px] leading-snug text-ink-2">{look.effect}</span>
               </div>
             );
           })}

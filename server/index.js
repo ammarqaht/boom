@@ -1749,6 +1749,12 @@ io.on('connection', (socket) => {
     reply?.({ ok: true, state: room.publicState() });
   });
 
+  socket.on('room:find', ({ code } = {}, reply) => {
+    const room = getRoom(code);
+    if (!room) return reply?.({ ok: false, error: 'رمز الغرفة غير صحيح' });
+    reply?.({ ok: true, name: room.name });
+  });
+
   socket.on('team:join', ({ code, name, real, device } = {}, reply) => {
     const room = getRoom(code);
     if (!room) return reply?.({ ok: false, error: 'رمز الغرفة غير صحيح' });

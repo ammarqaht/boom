@@ -577,7 +577,7 @@ export function CheckAll({
   );
 }
 
-export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
+export function Input(props: React.ComponentProps<'input'>) {
   return (
     <input
       {...props}
@@ -836,7 +836,7 @@ export function ConfirmButton({
   onConfirm: () => void;
   className?: string;
   /** danger: صفٌّ في قائمة. action: زرٌّ أساسيّ. ghost: زرٌّ ثانويّ كبير. chip: قرصُ ترويسة. icon: رمزٌ وحده */
-  tone?: 'danger' | 'action' | 'ghost' | 'chip' | 'icon' | 'remove';
+  tone?: 'danger' | 'action' | 'ghost' | 'chip' | 'icon';
   /** رمزٌ مكان النصّ — لبطاقةٍ ضيّقة لا تحتمل جملة. واللفظُ يبقى في title */
   glyph?: ReactNode;
   /** بلا فاصلٍ علويّ ولا هامش — حين لا يكون آخرَ صفٍّ في قائمة */
@@ -859,13 +859,11 @@ export function ConfirmButton({
 
   const base =
     tone === 'icon'
-      ? 'relative flex size-9 shrink-0 items-center justify-center rounded-chip transition select-none'
+      ? 'relative flex h-9 w-11 shrink-0 items-center justify-center rounded-chip transition select-none'
       : tone === 'action'
         ? 'relative flex w-full items-center justify-center min-h-13 gap-2.5 rounded-chip px-4 text-center text-lg font-black transition select-none'
         : tone === 'ghost'
           ? 'relative flex min-h-13 w-full items-center justify-center gap-2 rounded-chip px-4 text-center text-lg whitespace-nowrap font-black transition select-none'
-          : tone === 'remove'
-            ? 'relative flex h-11 w-full items-center justify-center rounded-chip text-[15px] font-black whitespace-nowrap transition select-none'
             : tone === 'chip'
               ? 'relative flex h-10 shrink-0 items-center gap-2 rounded-chip px-3.5 text-[13.5px] font-bold whitespace-nowrap transition select-none'
               : 'relative flex w-full items-center gap-2.5 rounded-chip px-2.5 py-2 text-right text-[13.5px] leading-snug font-black transition select-none';
@@ -879,7 +877,7 @@ export function ConfirmButton({
         ? 'bg-action text-on-action hover:brightness-110'
         : tone === 'ghost'
           ? 'text-ink shadow-[inset_0_0_0_1px_var(--color-line-2)] hover:bg-surface-2'
-          : tone === 'chip' || tone === 'remove'
+          : tone === 'chip'
             ? 'text-danger shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-danger)_30%,transparent)] hover:bg-danger-2'
             : 'text-danger hover:bg-danger-2';
 
@@ -956,8 +954,8 @@ const BADGE: Record<Tone, string> = {
   signal: 'bg-signal-2 text-signal-ink',
   safe: 'bg-safe-2 text-safe-ink',
   danger: 'bg-danger-2 text-danger-ink',
-  frost: 'skin-frost text-frost',
-  gold: 'skin-gold text-gold',
+  frost: 'bg-frost/20 text-frost',
+  gold: 'bg-gold/20 text-gold',
 };
 
 /* يُقرأ في أربعٍ — وكان في اثنتين ونصف فيمرّ قبل أن يُلتفت إليه */

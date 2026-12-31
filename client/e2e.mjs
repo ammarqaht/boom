@@ -47,6 +47,9 @@ let displayFeedLeak = 0;
 display.on('admin:feed', () => displayFeedLeak++);
 await new Promise((r) => display.on('connect', r));
 check('اتصال شاشة العرض', (await ask(display, 'display:join', { code: created.code })).ok);
+const foundRoom = await ask(display, 'room:find', { code: created.code });
+check('البحث عن الغرفة بالرمز يعيد اسمها', foundRoom.ok && typeof foundRoom.name === 'string');
+check('والرمز الخاطئ يُرفض قبل كتابة الاسم', (await ask(display, 'room:find', { code: '0000' })).ok === false);
 
 // ثلاثة فرق
 const teams = [];

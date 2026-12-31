@@ -1,49 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Credit, useTheme } from '../components/ui';
-import { CardsIcon, PlayIcon, SlidersIcon, UsersIcon } from '../components/icons';
-import { PulseLine, PulseLink, PulseTabs, useGo, type PulseHandle } from '../components/pulse';
-import { Practice } from './home/Practice';
+import { ScreenIcon, SlidersIcon } from '../components/icons';
+import { PulseLine, PulseLink, useGo, type PulseHandle } from '../components/pulse';
+import { Stages } from './home/Stages';
 import { CardLab } from './home/CardLab';
+import { Practice } from './home/Practice';
 import { tap } from './home/hooks';
 
 const CODE_LENGTH = 4;
 const GO_DELAY_MS = 260;
 
-type Channel = 'join' | 'try' | 'cards';
-
-const CHANNELS = [
-  { id: 'join', label: 'ادخل', icon: <UsersIcon size={20} /> },
-  { id: 'try', label: 'جرّب', icon: <PlayIcon size={20} /> },
-  { id: 'cards', label: 'البطاقات', icon: <CardsIcon size={20} /> },
-] satisfies { id: Channel; label: string; icon: React.ReactNode }[];
-
-const channelOf = (hash: string): Channel =>
-  hash === '#try' ? 'try' : hash === '#cards' ? 'cards' : 'join';
-
-function useChannel() {
-  const [channel, setChannel] = useState(() => channelOf(location.hash));
-
-  useEffect(() => {
-    const sync = () => setChannel(channelOf(location.hash));
-    window.addEventListener('popstate', sync);
-    return () => window.removeEventListener('popstate', sync);
-  }, []);
-
-  const tune = (next: Channel) => {
-    if (next === channel) return;
-    const url = next === 'join' ? '/' : `/#${next}`;
-    if (channel === 'join') history.pushState(history.state, '', url);
-    else history.replaceState(history.state, '', url);
-    setChannel(next);
-  };
-
-  return [channel, tune] as const;
-}
-
-function Join() {
+function CodeCells({ onBeat }: { onBeat?: (power: number) => void }) {
   const go = useGo();
-  const line = useRef<PulseHandle>(null);
-  const name = useRef<HTMLHeadingElement>(null);
   const [code, setCode] = useState('');
   const ready = code.length === CODE_LENGTH;
 
@@ -59,61 +27,52 @@ function Join() {
       .replace(/[^A-Z0-9]/g, '')
       .slice(0, CODE_LENGTH);
     if (next.length > code.length) {
-      line.current?.kick(next.length === CODE_LENGTH ? 1.45 : 1.15);
+      onBeat?.(next.length === CODE_LENGTH ? 1.45 : 1.15);
       tap();
     }
     setCode(next);
   };
 
   return (
-    <div className="join">
-      <div className="join-monitor" onPointerDown={() => line.current?.kick(1.3)}>
-        <PulseLine
-          ref={line}
-          marker={name}
-          every={ready ? 0.7 : 1.7}
-          base={0.68}
-          amp={0.74}
-          pen={4}
-          className="join-line"
-        />
-        <h1 ref={name} className="join-name">
-          <span className="word-txt">نبضة</span>
-        </h1>
-      </div>
+    <span className="join-cells" dir="ltr">
+      {Array.from({ length: CODE_LENGTH }, (_, i) => (
+        <span
+          key={i}
+          className={`join-cell tnum ${code[i] ? 'is-on' : ''} ${i === code.length ? 'is-next' : ''}`}
+          aria-hidden="true"
+        >
+          {code[i] ?? ''}
+        </span>
+      ))}
+      <input
+        value={code}
+        onChange={(event) => type(event.target.value)}
+        aria-label="رمز الغرفة"
+        inputMode="text"
+        autoCapitalize="characters"
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        className="join-input"
+      />
+    </span>
+  );
+}
 
-      <p className="join-title">
-        ثلاثون ثانية… <span className="whitespace-nowrap">والنبض بين يديك</span>
-      </p>
-
-      <div className="join-doors">
-        <label className="join-code">
-          <span className="join-label">رمز الغرفة</span>
-          <span className="join-cells" dir="ltr">
-            {Array.from({ length: CODE_LENGTH }, (_, i) => (
-              <span
-                key={i}
-                className={`join-cell tnum ${code[i] ? 'is-on' : ''} ${i === code.length ? 'is-next' : ''}`}
-                aria-hidden="true"
-              >
-                {code[i] ?? ''}
-              </span>
-            ))}
-            <input
-              value={code}
-              onChange={(event) => type(event.target.value)}
-              aria-label="رمز الغرفة"
-              inputMode="text"
-              autoCapitalize="characters"
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck={false}
-              className="join-input"
-            />
-          </span>
-        </label>
-        <PulseLink to="/admin" className="tap join-make" onClick={tap}>
-          <SlidersIcon size={20} />
+function Doors({ onBeat }: { onBeat?: (power: number) => void }) {
+  return (
+    <div className="doors">
+      <label className="door">
+        <span className="door-label">معي رمز الغرفة</span>
+        <CodeCells onBeat={onBeat} />
+      </label>
+      <span className="door-or">
+        <span>أو</span>
+      </span>
+      <div className="door">
+        <span className="door-label">أنظّم مسابقة</span>
+        <PulseLink to="/admin" className="tap door-make" onClick={tap}>
+          <SlidersIcon size={22} />
           أنشئ غرفة
         </PulseLink>
       </div>
@@ -123,39 +82,57 @@ function Join() {
 
 export default function Home() {
   useTheme('dark');
-  const [channel, tune] = useChannel();
-  const first = useRef(channel);
-  const [tuned, setTuned] = useState(false);
-
-  useEffect(() => {
-    if (channel !== first.current) setTuned(true);
-  }, [channel]);
+  const line = useRef<PulseHandle>(null);
+  const name = useRef<HTMLHeadingElement>(null);
 
   return (
-    <div className="home">
-      <main key={channel} className={`home-stage is-${channel} ${tuned ? 'is-tuned' : ''}`}>
-        {channel === 'join' && <Join />}
-        {channel === 'try' && <Practice startKey={1} />}
-        {channel === 'cards' && <CardLab />}
-      </main>
-      <span
-        key={`head-${channel}`}
-        className={tuned ? 'home-sweep' : 'hidden'}
-        aria-hidden="true"
-      />
+    <main className="home">
+      <section className="hero">
+        <div className="hero-monitor" onPointerDown={() => line.current?.kick(1.3)}>
+          <PulseLine
+            ref={line}
+            marker={name}
+            every={1.7}
+            base={0.68}
+            amp={0.74}
+            pen={4}
+            className="hero-line"
+          />
+          <h1 ref={name} className="hero-name">
+            <span className="word-txt">نبضة</span>
+          </h1>
+        </div>
+        <p className="hero-title">
+          ثلاثون ثانية… <span className="whitespace-nowrap">والنبض بين يديك</span>
+        </p>
+        <Doors onBeat={(power) => line.current?.kick(power)} />
+      </section>
 
-      <footer className="home-foot">
-        <PulseTabs
-          label="أقسام الصفحة"
-          value={channel}
-          tabs={CHANNELS}
-          onPick={(next) => {
-            tap();
-            tune(next);
-          }}
-        />
-        <Credit className="justify-center" />
-      </footer>
-    </div>
+      <section id="stages" className="home-part">
+        <h2>مراحل اللعبة</h2>
+        <Stages />
+      </section>
+
+      <section id="cards" className="home-part">
+        <h2>البطاقات</h2>
+        <CardLab />
+      </section>
+
+      <section id="try" className="home-part">
+        <h2>جرّب جولة</h2>
+        <Practice startKey={0} />
+      </section>
+
+      <section className="home-part is-last">
+        <Doors />
+        <div className="home-foot">
+          <PulseLink to="/display" className="tap home-screen">
+            <ScreenIcon size={18} />
+            شاشة العرض
+          </PulseLink>
+          <Credit className="justify-center" />
+        </div>
+      </section>
+    </main>
   );
 }
