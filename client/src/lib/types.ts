@@ -182,6 +182,13 @@ export interface FeedItem {
   reported: boolean;
 }
 
+export interface Pulse {
+  runMs: number;
+  afterMs: number;
+  rampMs: number;
+  extra: number;
+}
+
 export interface RoomState {
   code: string;
   /** ما كتبه المنظّم: النشاط أو النادي — به تُعرف الغرفة في السجلّ */
@@ -207,6 +214,7 @@ export interface RoomState {
   /** نبضاتُ الجولة: كم لاعباً يسكن فتنتهي، ومن سكن منهم بالترتيب */
   lives?: number;
   fallen?: string[];
+  pulse?: Pulse;
   teams: PublicTeam[];
 }
 
@@ -245,6 +253,7 @@ export interface TeamState {
   /** نبضاتُ الجولة ومن سكن منها */
   lives?: number;
   fallen?: string[];
+  pulse?: Pulse;
   /** صحيحاته المتتالية الآن */
   streak: number;
   flatlined: boolean;

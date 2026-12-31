@@ -3,7 +3,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const server = join(dirname(fileURLToPath(import.meta.url)), '..', 'server');
-const { createRoom, dropRoom } = await import(pathToFileURL(join(server, 'game.js')).href);
+const { createRoom, dropRoom, restoreRoom, RUSH } = await import(pathToFileURL(join(server, 'game.js')).href);
+const { projectTeam, projectRoom, paceOf, rushBegins } = await import('./src/lib/clock.ts');
 
 let failed = 0;
 const check = (label, ok) => {
@@ -35,7 +36,7 @@ const base = (room) => room.settings.startSeconds * 1000;
   check('لا يُشترى سلاحٌ على النفس', !room.buyCard(a.id, 'steal', a.id).ok);
   check('ولا السلاحُ نفسُه على الهدف نفسه مرّتين', room.buyCard(a.id, 'freeze', b.id).ok && !room.buyCard(a.id, 'freeze', b.id).ok);
   check('ولا بطاقةٌ ذاتيةٌ مرّتين للجولة نفسها', room.buyCard(a.id, 'shield').ok && !room.buyCard(a.id, 'shield').ok);
-  check('والوقتُ الإضافي يتراكم', room.buyCard(a.id, 'time').ok && room.buyCard(a.id, 'time').ok);
+  check('والوقتُ الإضافي بطاقةٌ واحدة للجولة', room.buyCard(a.id, 'time').ok && !room.buyCard(a.id, 'time').ok);
   const before = a.sparks;
   check('النقضُ يردّ الشرارات', room.refundCard(a.id, 'freeze').ok && a.sparks === before + 5);
   check('والشراءُ لا يمسّ نقاط الفوز', a.score === score);
@@ -195,6 +196,45 @@ const base = (room) => room.settings.startSeconds * 1000;
   begin(room);
   room.pause();
   check('إعادةُ الجولة تُعيد آثار البطاقات', room.restartRound() && b.lockedMs === 8000 && a.timeMs === base(room) + 15000);
+  dropRoom(room.code);
+}
+
+{
+  const { room, teams: [a, b] } = setup(['أ', 'ب']);
+  let now = begin(room);
+  const run = (ms) => {
+    for (let left = ms; left > 0; left -= 250) room.tick((now += Math.min(250, left)));
+  };
+  a.timeMs = b.timeMs = 120000;
+  run(45000);
+  check('تسارع النبض: أول ٤٥ ثانية بلا تسارع', RUSH.afterMs === 45000 && a.timeMs === 75000);
+  check('والسرعةُ واحدة حتى تلك اللحظة', paceOf(room.publicState()) === 1);
+
+  a.timeMs = b.timeMs = 120000;
+  room.pause();
+  now += 60000;
+  room.tick(now);
+  check('والإيقافُ لا يُقدّم التسارع', room.runMs === 45000 && a.timeMs === 120000);
+  room.resume();
+  room.lastTickAt = now;
+  const phone = room.teamState(a.id);
+  const wall = room.publicState();
+  run(30000);
+  check('بعد ٣٠ ثانيةً من التسارع ينقص أكثر مما مضى', a.timeMs === 120000 - 30000 - 22500);
+  check('والجميعُ سواء', a.timeMs === b.timeMs);
+  check('والجوّالُ يحسبها كالسيرفر', Math.abs(projectTeam(phone, 30000).timeMs - a.timeMs) < 1);
+  check('وشاشةُ العرض كذلك', Math.abs(projectRoom(wall, 30000).teams[0].timeMs - a.timeMs) < 1);
+  check('وبلغت السرعةُ ضعفين ونصفاً', paceOf(room.publicState()) === 2.5);
+  a.timeMs = b.timeMs = 120000;
+  run(10000);
+  check('ولا تزيد بعدها', a.timeMs === 120000 - 25000 && paceOf(room.publicState()) === 2.5);
+  check('والخبرُ يُقال عند بدئه وحده', rushBegins(projectRoom(wall, 1000)) && !rushBegins(room.publicState()));
+
+  const saved = JSON.parse(JSON.stringify(room.snapshot()));
+  check('واللقطةُ تحفظ عمر الجولة', restoreRoom(saved).runMs === 85000);
+  room.pause();
+  room.restartRound();
+  check('وإعادةُ الجولة تبدأ بلا تسارع', room.runMs === 0);
   dropRoom(room.code);
 }
 

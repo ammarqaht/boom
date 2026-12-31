@@ -94,15 +94,14 @@ export function Shop({ shop }: { shop: ShopData }) {
 
   /*
    * ضغطةٌ واحدة كالسلّة: على بطاقةٍ لم تُشترَ تشتريها، وعلى المشتراة تنقضها
-   * (والنقضُ مجانيٌّ ما دامت الجولة لم تبدأ، فلا حاجة لتأكيد). والوقتُ
-   * الإضافي يتراكم: ضغطتُه تزيد واحدة، ونقضُه من الزرّ الصغير في ركنه.
+   * (والنقضُ مجانيٌّ ما دامت الجولة لم تبدأ، فلا حاجة لتأكيد).
    * والبطاقةُ التي تقع على لاعب تفتح نافذة اختياره. والضغطةُ المطوّلة —
    * على أيّ بطاقة — تفتح وصفها كاملاً.
    */
   const tap = (card: ShopData['cards'][number]) => {
     if (closed || busy) return;
     if (card.target) return setOpened(card.id);
-    if (card.bought > 0 && card.id !== 'time') return void undo(card.id);
+    if (card.bought > 0) return void undo(card.id);
     if (card.used) return flash('استُنفدت هذه البطاقة');
     if (!card.affordable) return flash('شراراتك لا تكفي');
     void buy(card.id);
@@ -146,29 +145,14 @@ export function Shop({ shop }: { shop: ShopData }) {
               <span className="tnum absolute top-2 left-2 flex size-[22px] items-center justify-center rounded-full bg-ground/70 text-[11px] font-black text-ink">
                 {card.left}
               </span>
-              {owned &&
-                (card.id === 'time' ? (
-                  <span
-                    role="button"
-                    aria-label="انقض واحدة"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (!closed && !busy) void undo(card.id);
-                    }}
-                    className="tnum absolute top-2 right-2 flex h-[22px] items-center gap-0.5 rounded-full px-1.5 text-[11px] font-black text-ground"
-                    style={{ background: 'var(--c)' }}
-                  >
-                    ×{card.bought}
-                    <RestoreIcon size={10} strokeWidth={3} />
-                  </span>
-                ) : (
-                  <span
-                    className="absolute top-2 right-2 flex size-[22px] items-center justify-center rounded-full text-ground"
-                    style={{ background: 'var(--c)' }}
-                  >
-                    <CheckIcon size={12} strokeWidth={3.5} />
-                  </span>
-                ))}
+              {owned && (
+                <span
+                  className="absolute top-2 right-2 flex size-[22px] items-center justify-center rounded-full text-ground"
+                  style={{ background: 'var(--c)' }}
+                >
+                  <CheckIcon size={12} strokeWidth={3.5} />
+                </span>
+              )}
               <CardGlyph id={card.id} live={owned} />
               <span className="flex w-full flex-col items-center gap-0.5">
                 <b className="text-[15px] leading-tight font-black">{card.name}</b>
@@ -284,7 +268,7 @@ function CardSheet({
       ? 'استُنفدت'
       : !card.affordable
         ? 'شراراتك لا تكفي'
-        : owned && !card.target && card.id !== 'time'
+        : owned && !card.target
           ? 'اشتريتها للجولة القادمة'
           : null;
 

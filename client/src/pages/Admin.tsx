@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ask, onWake, socket, useFreshBuild, watchSession } from '../lib/socket';
 import { clearAdminSession, loadAdminSession, saveAdminSession } from '../lib/session';
-import { projectRoom, roomTicking, useCountdown, useProjected } from '../lib/clock';
+import { Pace, paceOf, projectRoom, roomTicking, useCountdown, useProjected } from '../lib/clock';
 import type { Bank, FeedItem, PublicTeam, RoomState } from '../lib/types';
 import {
   Button,
@@ -409,7 +409,11 @@ export default function Admin() {
     );
   }
 
-  return <Console room={shown ?? room} banks={banks} feed={feed} names={names} live={live} />;
+  return (
+    <Pace value={paceOf(shown ?? room)}>
+      <Console room={shown ?? room} banks={banks} feed={feed} names={names} live={live} />
+    </Pace>
+  );
 }
 
 /* «من ١١ بنكاً» و«من ١٠ بنوك» — يتبع عددَ البنوك أيّاً صار */

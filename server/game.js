@@ -77,7 +77,7 @@ const STREAK_SPARKS = 2;
  * المرآة، وأُسقط التعتيم: لاعبٌ سريعٌ لا ينظر إلى عدّاده أصلاً.
  */
 export const CARDS = {
-  time: { price: 4, name: 'وقت إضافي', limit: 5, stack: true },
+  time: { price: 4, name: 'وقت إضافي', limit: 5 },
   revive: { price: 5, name: 'إنعاش', limit: 2 },
   double: { price: 7, name: 'مضاعفة', limit: 3 },
   freeze: { price: 5, name: 'تجميد', limit: 4, target: true },
@@ -102,6 +102,14 @@ const BREAK_MS = 90000;
  * ومن كانوا ثمانيةً فأقلّ فنبضتُهم واحدة — القاعدةُ كما عرفها الناس.
  */
 const livesFor = (players) => Math.max(1, Math.ceil(players / 8));
+
+export const RUSH = { afterMs: 45000, rampMs: 30000, extra: 1.5 };
+
+const rushed = (runMs) => {
+  const late = Math.max(0, runMs - RUSH.afterMs);
+  const ramp = Math.min(late, RUSH.rampMs);
+  return RUSH.extra * (ramp ** 2 / (2 * RUSH.rampMs) + late - ramp);
+};
 
 const ATTACK_VERB = { freeze: 'تجميد', steal: 'سرقة' };
 /* «سرقة» تُضاف فتصير «سرقتك» — التاء المربوطة تنفتح مع الضمير */
@@ -387,6 +395,7 @@ export class Room {
     this.result = null;
     this.breakEndsAt = null; // نهايةُ وقت الشراء بعد كل جولة
     this.lives = 1; // كم نبضاً يسكن فتنتهي الجولة
+    this.runMs = 0;
     this.fallen = []; // أسماءُ من سكن في الجولة الجارية بترتيب سكونهم
     this.history = []; // نتائج كل الجولات السابقة
     /*
@@ -567,6 +576,7 @@ export class Room {
     /* النبضاتُ تُعدّ عند البدء وتثبت: من انضمّ أو خرج أثناءها لا يغيّرها */
     this.lives = livesFor(this.teams.size);
     this.fallen = [];
+    this.runMs = 0;
     this.applyCards(this.roundBuys);
     for (const team of this.teams.values()) this.nextQuestion(team);
     this.result = null;
@@ -600,6 +610,7 @@ export class Room {
     this.result = null;
     this.lives = livesFor(this.teams.size);
     this.fallen = [];
+    this.runMs = 0;
     this.status = 'countdown';
     this.countdownEndsAt = Date.now() + COUNTDOWN_MS;
     this.lastTickAt = this.countdownEndsAt;
@@ -808,6 +819,8 @@ export class Room {
     if (this.status !== 'running') return false;
     const elapsed = now - this.lastTickAt;
     this.lastTickAt = now;
+    const spent = elapsed + rushed(this.runMs + elapsed) - rushed(this.runMs);
+    this.runMs += elapsed;
 
     /*
      * من نفد وقته في هذه النبضة سكن نبضه — كلُّهم لا أوّلُهم.
@@ -824,7 +837,7 @@ export class Room {
         team.lockedMs = Math.max(0, team.lockedMs - elapsed);
         if (team.lockedMs === 0) team.frozenBy = null;
       }
-      team.timeMs = Math.max(0, team.timeMs - elapsed);
+      team.timeMs = Math.max(0, team.timeMs - spent);
       if (team.timeMs > 0) continue;
       if (this.revive(team, now)) continue;
 
@@ -847,6 +860,10 @@ export class Room {
     }
     if (this.fallen.length >= this.lives || this.noneAlive()) this.endRound();
     return true;
+  }
+
+  pulse() {
+    return { runMs: Math.round(this.runMs), ...RUSH };
   }
 
   /** غائبٌ حقاً: لا سوكِت له منذ أكثر من مهلة الانقطاع */
@@ -1121,7 +1138,7 @@ export class Room {
       if (team.pendingBuys.some((buy) => buy.card === cardId && buy.targetId === targetId)) {
         return { ok: false, error: `اخترتَ ${target.name} لهذه البطاقة` };
       }
-    } else if (!card.stack && team.pendingBuys.some((buy) => buy.card === cardId)) {
+    } else if (team.pendingBuys.some((buy) => buy.card === cardId)) {
       return { ok: false, error: 'اشتريتها للجولة القادمة' };
     }
 
@@ -1171,7 +1188,7 @@ export class Room {
      * ما وقع عليه من غيره — فيعرف بماذا يدخل الجولة.
      */
     for (const team of this.teams.values()) {
-      const extra = mine(team, 'time') * TIME_CARD_MS;
+      const extra = mine(team, 'time') ? TIME_CARD_MS : 0;
       team.timeBonusMs = extra;
       if (extra) {
         team.timeMs = this.clampTime(team.timeMs + extra);
@@ -1353,6 +1370,7 @@ export class Room {
         .sort((a, b) => b.score - a.score || b.totalCorrect - a.totalCorrect),
       lives: this.lives,
       fallen: this.fallen,
+      pulse: this.pulse(),
     };
   }
 
@@ -1417,7 +1435,7 @@ export class Room {
    * للاعبٍ متوسّط — فمن دفعها بالخطأ خسر جولةً بلا لعب. والبابُ مفتوحٌ
    * ما دام الأثرُ مؤجَّلاً: فإذا بدأت الجولةُ وقع الأثرُ وأُغلق الباب.
    *
-   * ويُنقض الأحدثُ فالأحدث: من اشترى «وقتاً إضافياً» مرّتين يستردّ واحدة.
+   * ويُنقض الأحدثُ فالأحدث: من جمّد لاعبَين يستردّ الأخير.
    */
   refundCard(teamId, cardId) {
     const team = this.teams.get(teamId);
@@ -1456,6 +1474,7 @@ export class Room {
       teamsCount: this.teams.size,
       lives: this.lives,
       fallen: this.fallen,
+      pulse: this.pulse(),
       streak: team.streak,
       flatlined: team.flatlined,
       dropped: team.dropped,
@@ -1583,6 +1602,7 @@ Room.prototype.snapshot = function snapshot() {
     breakEndsAt: this.breakEndsAt ?? null,
     lives: this.lives,
     fallen: this.fallen,
+    runMs: Math.round(this.runMs),
     standings: this.standings,
     revealStep: this.revealStep,
     displayBlurred: this.displayBlurred,
@@ -1655,6 +1675,7 @@ export function restoreRoom(snap) {
   room.revealStep = snap.revealStep ?? 0;
   room.lives = snap.lives ?? 1;
   room.fallen = Array.isArray(snap.fallen) ? snap.fallen : [];
+  room.runMs = snap.runMs ?? 0;
   /* السيرفر سقط في الاستراحة: يُعطى اللاعبون وقتَ شراءٍ جديداً كاملاً من عودته */
   room.breakEndsAt = snap.breakEndsAt ? Date.now() + BREAK_MS : null;
   room.displayBlurred = Boolean(snap.displayBlurred);

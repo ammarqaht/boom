@@ -4089,6 +4089,24 @@ textarea {
   color: var(--color-ink);
 }
 
+.rush-news {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--color-danger) 16%, var(--color-surface));
+  padding: 0.35em 1em 0.45em;
+  font-size: clamp(1.5rem, 3.2vw, 3.75rem);
+  font-weight: 900;
+  color: var(--color-ink);
+  animation: rise-in 0.4s var(--ease-monitor) both;
+}
+.rush-news > svg {
+  width: 1.2em;
+  height: 1.2em;
+  color: var(--color-danger);
+}
+
 .lobby {
   display: flex;
   min-height: 0;

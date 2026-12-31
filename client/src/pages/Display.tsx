@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ask, onWake, useFreshBuild, watchSession, socket } from '../lib/socket';
-import { projectRoom, roomTicking, useProjected } from '../lib/clock';
+import { Pace, paceOf, projectRoom, roomTicking, rushBegins, useProjected } from '../lib/clock';
 import type { CardEvent, CardId, PublicTeam, RoomState } from '../lib/types';
 import { CARD_LOOK } from '../lib/cards';
 import { EffectBadges } from '../components/effects';
@@ -17,6 +17,7 @@ import {
   Field,
   FormPage,
   Input,
+  PulseMark,
   Wordmark,
   formatTime,
   stateStyle,
@@ -130,7 +131,11 @@ export default function Display() {
     );
   }
 
-  return <Board room={shown ?? room} />;
+  return (
+    <Pace value={paceOf(shown ?? room)}>
+      <Board room={shown ?? room} />
+    </Pace>
+  );
 }
 
 /**
@@ -387,6 +392,15 @@ function Board({ room }: { room: RoomState }) {
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {rushBegins(room) && (
+          <div className="pointer-events-none fixed inset-x-0 bottom-[6vh] z-[60] flex justify-center px-[4vw]">
+            <div className="rush-news">
+              <PulseMark />
+              تسارع النبض
+            </div>
           </div>
         )}
 

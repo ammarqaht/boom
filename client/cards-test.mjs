@@ -61,12 +61,14 @@ a.sparks = 40;
 const scoreBefore = a.score;
 check('شراء وقت إضافي', room.buyCard(a.id, 'time').ok && a.sparks === 40 - CARDS.time.price);
 check('ونقاط الفوز لم تُمسّ', a.score === scoreBefore);
-const rest = [2, 3, 4, 5].map(() => room.buyCard(a.id, 'time').ok);
-check('تُشترى حتى الحدّ — خمساً', rest.every(Boolean) && a.cardUses.get('time') === CARDS.time.limit);
-check('لا سادسة بعد الحدّ', room.buyCard(a.id, 'time').ok === false);
+check('ولا وقتَ إضافياً ثانياً للجولة نفسها', room.buyCard(a.id, 'time').ok === false && a.sparks === 40 - CARDS.time.price);
+b.sparks = 40;
+b.cardUses.set('time', CARDS.time.limit);
+check('لا سادسة بعد الحدّ', CARDS.time.limit === 5 && room.buyCard(b.id, 'time').ok === false);
+b.cardUses.clear();
 c.sparks = 1;
 check('رفض الشراء لقلّة الشرارات', room.buyCard(c.id, 'double').ok === false);
-check('والنقضُ يردّ الشرارات', room.refundCard(a.id, 'time').ok && a.sparks === 40 - 4 * CARDS.time.price);
+check('والنقضُ يردّ الشرارات', room.refundCard(a.id, 'time').ok && a.sparks === 40);
 room.buyCard(a.id, 'time');
 
 // المبارزة تصعد ولا تنزل
@@ -91,7 +93,7 @@ check('شراء مضاعفة', room.buyCard(c.id, 'double').ok);
 // الجولة الثانية: الآثار عند البدء
 const base = room.settings.startSeconds * 1000;
 room.start();
-check('وقت النسور +٧٥ ثانية عند البدء (خمس بطاقات ×١٥ث)', a.timeMs === Math.min(120000, base + 75000));
+check('وقت النسور +١٥ ثانية عند البدء', a.timeMs === base + 15000);
 check('الأسود مقفل ثماني ثوانٍ (تجميد)', c.lockedMs === 8000 && c.frozenBy === 'النسور');
 check('المبارزة قائمة بين الطرفين', a.duels.includes(b.id) && b.duels.includes(a.id));
 check('وشارتها في الحال العامة', room.publicState().teams.find((t) => t.id === b.id).effects.some((fx) => fx.card === 'duel' && fx.who === 'النسور'));

@@ -127,6 +127,7 @@ Shared atoms live in `client/src/components/ui.tsx`; game pieces in `game.tsx`; 
 | `Menu` | `components/ui.tsx` | `MenuAction[]`; trigger uses `CHIP_BTN` | overflow actions on organiser |
 | `HoldButton` | `components/ui.tsx` | press-and-hold with `.hold-fill` | destructive or irreversible actions |
 | `toast()` / `Toasts` | `components/ui.tsx` | `Tone` signal, safe, danger, frost, gold; optional icon and note | transient notices; single mount in `App.tsx` |
+| `.rush-news` | `pages/Display.tsx` | n/a | «تسارع النبض» on the display, bottom centre, 5 s when the drain starts to speed up |
 | `Scrollbar`, `.no-bar`, `.scroll-thumb` | `components/ui.tsx`, `index.css` | page or box | replaces native scrollbar with a floating thread on the left edge |
 | `ThemeButton` | `components/ui.tsx` | n/a | theme toggle (not mounted, see Inconsistencies). Sound on/off is a line in the player menu |
 | `Wordmark`, `PulseMark` | `components/ui.tsx` | `className` sets size | brand |
@@ -250,6 +251,8 @@ Total distinct inconsistency items: 11 (items 1 to 3 and 5 contain multiple loca
 
 ## Change log
 
+- 2026-12-31 (eleventh update): «تسارع النبض». After 45 s of play every clock drains faster, rising to 2.5 times over 30 s. The server owns the curve and sends it in the state (`pulse`); `lib/clock.ts` projects it and shares the current speed through the `Pace` context, so lanes, big numbers and the heartbeat sound speed up together. It is announced once: a danger toast on the player's phone, and `.rush-news` at the bottom of the display for 5 s.
+- 2026-12-31 (tenth update): extra time is one card per round, so its tile behaves like the others: a tap buys, a second tap returns it, a check marks it.
 - 2026-12-31 (ninth update): one attack per player per round (freeze or steal); a taken name reads «محجوز» in both sheets and in the duel sheet. درع is now سماح (a mistake under a dome, three allowances) and صاعق القلب is now إنعاش.
 - 2026-12-31 (eighth update): smaller cards in the lobby strip and tighter guide cards, so the page fits one phone screen.
 - 2026-12-31 (seventh update): the lobby is the owner's original page again (guide cards for points, sparks, cards, end of the round), drawn in the language of the new cards. Room name and state on top, player names removed.

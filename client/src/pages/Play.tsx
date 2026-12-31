@@ -7,7 +7,16 @@ import {
   loadTeamSession as loadSession,
   saveTeamSession as saveSession,
 } from '../lib/session';
-import { projectRoom, projectTeam, roomTicking, teamTicking, useProjected } from '../lib/clock';
+import {
+  Pace,
+  paceOf,
+  projectRoom,
+  projectTeam,
+  roomTicking,
+  rushBegins,
+  teamTicking,
+  useProjected,
+} from '../lib/clock';
 import type {
   CardId,
   CardEvent,
@@ -509,7 +518,7 @@ export default function Play() {
   ];
 
   return (
-    <>
+    <Pace value={paceOf(liveRoom ?? shown ?? state)}>
       <TeamScreen
         state={shown ?? state}
         room={room}
@@ -535,7 +544,7 @@ export default function Play() {
           onClose={() => setShowHistory(false)}
         />
       )}
-    </>
+    </Pace>
   );
 }
 
@@ -641,14 +650,25 @@ function TeamScreen({
   restarting?: boolean;
   volatile?: boolean;
 }) {
-  const shown = useSmoothTime(state.timeMs, state.status === 'running' && !state.flatlined);
   const running = state.status === 'running' && !state.flatlined;
+  const pace = paceOf(state);
+  const shown = useSmoothTime(state.timeMs, running, pace);
+  const rushing = running && !state.waiting && rushBegins(state);
   const frozen = running && state.lockedMs > 0;
   const over = state.status === 'ended' || state.flatlined;
   const phase = useEndPhase(over);
   const dying = running && shown <= 5000;
 
-  useHeartbeat(shown, running);
+  useHeartbeat(shown, running, pace);
+  useEffect(() => {
+    if (rushing) {
+      toast('تسارع النبض', {
+        tone: 'danger',
+        icon: <PulseMark size={20} />,
+        note: 'وقتك ينقص أسرع',
+      });
+    }
+  }, [rushing]);
   useFlatlineSound(state.flatlined);
 
   /*
@@ -1210,9 +1230,11 @@ function Centered({ children }: { children: React.ReactNode }) {
  * السيرفر يبثّ كل 250 مللي — نُكمل بينها محلياً حتى يبدو العداد سلساً،
  * مع تصحيح فوري كلما وصلت قيمة جديدة من السيرفر.
  */
-function useSmoothTime(serverMs: number, running: boolean) {
+function useSmoothTime(serverMs: number, running: boolean, pace: number) {
   const [shown, setShown] = useState(serverMs);
   const anchor = useRef({ ms: serverMs, at: performance.now() });
+  const speed = useRef(pace);
+  speed.current = pace;
 
   useEffect(() => {
     anchor.current = { ms: serverMs, at: performance.now() };
@@ -1225,7 +1247,7 @@ function useSmoothTime(serverMs: number, running: boolean) {
     // والمجرى يتولّى سلاسته بنفسه على مستوى الإطار
     const loop = () => {
       const { ms, at } = anchor.current;
-      const next = Math.max(0, ms - (performance.now() - at));
+      const next = Math.max(0, ms - (performance.now() - at) * speed.current);
       setShown((prev) => (Math.round(prev / 100) === Math.round(next / 100) ? prev : next));
       frame = requestAnimationFrame(loop);
     };
@@ -1238,17 +1260,17 @@ function useSmoothTime(serverMs: number, running: boolean) {
 }
 
 /** نبضة مسموعة تتبع الإيقاع نفسه الذي يجري به المخطّط */
-function useHeartbeat(shown: number, running: boolean) {
+function useHeartbeat(shown: number, running: boolean, pace: number) {
   const last = useRef(0);
   useEffect(() => {
     if (!running) return;
-    const interval = beatSeconds(shown) * 1000;
+    const interval = (beatSeconds(shown) * 1000) / pace;
     const now = performance.now();
     if (now - last.current >= interval) {
       last.current = now;
       playBeat();
     }
-  }, [shown, running]);
+  }, [shown, running, pace]);
 }
 
 /** ثلاث مراحل بعد انتهاء الجولة: الستارة تُطبق، ثم تُقصّ وتنفرج، ثم النتيجة */

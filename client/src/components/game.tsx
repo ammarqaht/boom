@@ -1,4 +1,5 @@
 import {
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -8,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { ReviewItem, RoomResult, Standing } from '../lib/types';
+import { Pace } from '../lib/clock';
 import {
   Button,
   barPercent,
@@ -101,6 +103,9 @@ export function Lane({
   const runRef = useRef<HTMLSpanElement>(null);
   const anchor = useRef({ ms: timeMs, at: performance.now() });
   const phase = useRef(0);
+  const pace = useContext(Pace);
+  const speed = useRef(pace);
+  speed.current = pace;
 
   // كل بثّ من السيرفر يعيد ضبط المرساة، وحلقة الإطارات تُكمل بينها
   useEffect(() => {
@@ -128,9 +133,9 @@ export function Lane({
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const ms = running
-        ? Math.max(0, anchor.current.ms - (now - anchor.current.at))
+        ? Math.max(0, anchor.current.ms - (now - anchor.current.at) * speed.current)
         : anchor.current.ms;
-      phase.current = (phase.current + (tile / beatSeconds(ms)) * dt) % tile;
+      phase.current = (phase.current + (tile / beatSeconds(ms)) * speed.current * dt) % tile;
       if (runRef.current) runRef.current.style.transform = `translateX(${-phase.current}px)`;
       if (running && coverRef.current) coverRef.current.style.transform = coverShift(ms);
       frame = requestAnimationFrame(step);
