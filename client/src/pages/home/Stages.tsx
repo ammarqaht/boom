@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { CARD_LOOK } from '../../lib/cards';
+import { CardGlyph } from '../../components/CardGlyph';
 import type { CardId } from '../../lib/types';
 import { Lane } from '../../components/game';
 import { CheckIcon, CrownIcon, FlatlineIcon, SparkIcon } from '../../components/icons';
@@ -148,34 +149,31 @@ function SparksStage({ t }: { t: number }) {
         )}
       </div>
       <div className="act-hand">
-        {HAND.map(({ id, name, price }, i) => {
-          const { Icon, color } = CARD_LOOK[id];
-          return (
-            <span
-              key={id}
-              data-card={id}
-              style={{ '--c': color, '--i': i - 1 } as CSSProperties}
-              className={`act-card card-face ${
-                id !== 'freeze'
-                  ? bought
-                    ? 'is-out'
+        {HAND.map(({ id, name, price }, i) => (
+          <span
+            key={id}
+            data-card={id}
+            style={{ '--c': CARD_LOOK[id].color, '--i': i - 1 } as CSSProperties}
+            className={`act-card card-face ${
+              id !== 'freeze'
+                ? bought
+                  ? 'is-out'
+                  : ''
+                : hit
+                  ? 'is-thrown'
+                  : bought
+                    ? 'is-lit'
                     : ''
-                  : hit
-                    ? 'is-thrown'
-                    : bought
-                      ? 'is-lit'
-                      : ''
-              }`}
-            >
-              <Icon size={48} strokeWidth={1.8} className="card-icon" />
-              <b className="act-card-name">{name}</b>
-              <span className="lab-card-price tnum">
-                <SparkIcon size={13} />
-                {arabic(price)}
-              </span>
+            }`}
+          >
+            <CardGlyph id={id} live={id === 'freeze' && bought} />
+            <b className="act-card-name">{name}</b>
+            <span className="lab-card-price tnum">
+              <SparkIcon size={13} />
+              {arabic(price)}
             </span>
-          );
-        })}
+          </span>
+        ))}
       </div>
       <div className={`act-lane ${hit ? 'frosted' : ''}`}>
         <span className="act-who">{CREW[1]}</span>
@@ -188,7 +186,7 @@ function SparksStage({ t }: { t: number }) {
   );
 }
 
-const TRACE = {
+export const TRACE = {
   alive:
     'M240 24H196l-4-3-4 3h-5l-3 3-5-22-5 27-3-8h-6l-4-4-4 4H92l-4-3-4 3h-5l-3 3-5-22-5 27-3-8h-6l-4-4-4 4H0',
   stop: 'M240 24H210l-4-3-4 3h-5l-3 3-5-22-5 27-3-8h-6l-4-4-4 4h-14l-3-2-3 2h-3l-2 2-3-9-3 11-2-4H0',

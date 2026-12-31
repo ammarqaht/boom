@@ -37,7 +37,7 @@ import {
   useTheme,
   type MenuAction,
 } from '../components/ui';
-import { CardChip } from '../components/CardChip';
+import { CardChip } from '../components/CardGlyph';
 import { HomeLink, PulseTabs } from '../components/pulse';
 import { CODE_LENGTH, CodeCells } from '../components/CodeCells';
 import { Lobby } from './play/Lobby';
@@ -512,6 +512,7 @@ export default function Play() {
     <>
       <TeamScreen
         state={shown ?? state}
+        room={room}
         teams={(liveRoom ?? room)?.teams ?? []}
         history={room?.history ?? []}
         cardEvents={room?.cardEvents ?? []}
@@ -606,6 +607,7 @@ const OWN_NOTICE = /^(وقتك الإضافي|درعك|صاعق القلب|ال�
 
 function TeamScreen({
   state,
+  room,
   teams,
   history,
   cardEvents,
@@ -622,6 +624,7 @@ function TeamScreen({
   volatile: unsaved,
 }: {
   state: TeamState;
+  room: RoomState | null;
   teams: PublicTeam[];
   history: RoomResult[];
   cardEvents: CardEvent[];
@@ -701,7 +704,13 @@ function TeamScreen({
    */
   if (state.waiting) {
     return frame(
-      <StandBy state={state} teams={teams} history={history} title="انتظر الجولة القادمة" />,
+      <StandBy
+        state={state}
+        room={room}
+        teams={teams}
+        history={history}
+        title="انتظر الجولة القادمة"
+      />,
     );
   }
 
@@ -761,6 +770,7 @@ function TeamScreen({
     return frame(
       <StandBy
         state={state}
+        room={room}
         teams={teams}
         history={history}
         paused={state.status === 'paused'}
@@ -1117,12 +1127,14 @@ function duelLine(duel: TeamState['roundDuels'][number]) {
 
 function StandBy({
   state,
+  room,
   teams,
   history,
   title,
   paused,
 }: {
   state: TeamState;
+  room: RoomState | null;
   teams: PublicTeam[];
   history: RoomResult[];
   title: string;
@@ -1140,7 +1152,7 @@ function StandBy({
   }
 
   if (history.length === 0 && !state.waiting) {
-    return <Lobby state={state} teams={teams} title={title} />;
+    return <Lobby state={state} teams={teams} room={room} title={title} />;
   }
 
   const ready = state.shop.cards.filter((card) => state.shop.pending[card.id]);

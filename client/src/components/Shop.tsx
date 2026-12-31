@@ -12,7 +12,7 @@ import type { CardId, Shop as ShopData } from '../lib/types';
 import { ask } from '../lib/socket';
 import { toast } from './ui';
 import { CheckIcon, RestoreIcon, SnowflakeIcon, SparkIcon } from './icons';
-import { CardChip } from './CardChip';
+import { CardChip, CardGlyph } from './CardGlyph';
 import { ATTACK_DONE, CARD_LOOK, sparksWord } from '../lib/cards';
 
 /**
@@ -128,10 +128,8 @@ export function Shop({ shop }: { shop: ShopData }) {
               onClick={() => (press.fired() ? undefined : tap(card))}
               onContextMenu={(e) => e.preventDefault()}
               data-card={card.id}
-              className={`shop-tile card-face flex select-none ${
-                wide
-                  ? 'col-span-3 min-h-[98px] flex-row items-center justify-start gap-3.5 px-4 text-right'
-                  : 'col-span-2 min-h-[138px] flex-col items-center justify-center gap-2.5 px-2'
+              className={`shop-tile card-face flex min-h-[8.25rem] flex-col items-center justify-center gap-1.5 select-none ${
+                wide ? 'col-span-3' : 'col-span-2'
               } ${owned ? 'is-owned' : ''} ${
                 closed && !owned
                   ? 'opacity-40'
@@ -171,14 +169,8 @@ export function Shop({ shop }: { shop: ShopData }) {
                     <CheckIcon size={12} strokeWidth={3.5} />
                   </span>
                 ))}
-              <look.Icon size={wide ? 44 : 48} strokeWidth={1.8} className="card-icon" />
-              <span
-                className={
-                  wide
-                    ? 'flex min-w-0 flex-1 flex-col items-start gap-1'
-                    : 'flex w-full flex-col items-center gap-1'
-                }
-              >
+              <CardGlyph id={card.id} live={owned} />
+              <span className="flex w-full flex-col items-center gap-0.5">
                 <b className="text-[15px] leading-tight font-black">{card.name}</b>
                 <span className="tnum flex items-center gap-1 text-[14px] font-black">
                   {card.used && !owned ? (
