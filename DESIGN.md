@@ -25,7 +25,7 @@ All colors are semantic tokens in `@theme static` (`index.css`); `static` is req
 
 | token | dark | light | use |
 |---|---|---|---|
-| `--color-ground` | #0f1821 | #f6f8f9 | page background (`body`, `.boot`, wordmark knockout `--cut-bg`) |
+| `--color-ground` | #0f1821 | #f6f8f9 | page background (`body`, wordmark knockout `--cut-bg`) |
 | `--color-sunk` | #080e15 | #f0f5f6 | deepest well: lane floor, code input, elapsed portion, `Badge` mute |
 | `--color-surface` | #16212c | #ffffff | cards, tiles (`.tile`, `Card`, `.opt`) |
 | `--color-surface-2` | #1d2a36 | #fbfcfd | raised/hover surface, `.tile-sunk`, sidebar of console, rank rows |
@@ -62,24 +62,24 @@ Rules:
 - Font: Thmanyah (خط ثمانية), local, five weights 300/400/500/700/900 via `@font-face` in `index.css`, files `client/public/fonts/thmanyahsans-*.otf`, `font-display: swap`. Token `--font-sans: 'Thmanyah', system-ui, sans-serif`. No web fonts from the network (the hall may block them).
 - Weights in use (counts in `client/src`): `font-black` 125, `font-bold` 113, `font-medium` 71, `font-light` 8. Black (900) is the default for buttons, numbers, headings, and the wordmark; `font-normal`/`semibold` are not used.
 - Digits: Western digits with `tabular-nums`, via `.tnum` (`index.css`) on every changing number (clock, score, counts). Time format `formatTime` in `ui.tsx`: one decimal under 100 s, integer from 100 s. `arabizeDigits` in `console/shared.tsx` converts digits for question text in the owner console. Copy that mentions numbers (e.g. in `lib/cards.tsx`) uses Arabic-Indic digits (`×٢`).
-- Code input: `.gate-code` 1.375rem black with `letter-spacing: 0.4em` and a compensating `text-indent`.
+- Code input: `.join-cell`, four 2rem black cells over one real input (`.join-input`).
 - LTR islands inside RTL text carry `dir="ltr"` (e.g. `console/Banks.tsx` bank ids with `font-mono`).
 - Line height: wordmark `line-height: 1`; hero 1.25; body copy 1.7 to 1.85. Arabic body never below 1.7.
 - Scale (what is actually used; most frequent first, Tailwind arbitrary pixel values dominate):
   - Dense UI text: `text-[13px]` (38), `text-[12.5px]` (33), `text-[14px]` (32), `text-[13.5px]` (24), `text-sm` (23), `text-[11px]` (20), `text-xs` (18), `text-[15px]` (18), `text-[12px]` (16).
   - Headings and numbers: `text-[17px]`, `text-[19px]`, `text-2xl`, `text-[28px]`, `text-[34px]`, `text-5xl`, `text-[50px]`.
-  - Projector/hero: `text-[84px]`, `text-[132px]`, `text-[150px]` on `/display` (`Display.tsx` lines 398, 602, 740), `.hero-line` `clamp(1.75rem, 7vw, 2.75rem)`, `.scene-readout` `clamp(2rem, 9vw, 2.75rem)`, toasts on display `clamp(18px, 2.4vw, 42px)`.
+  - Projector/hero: `text-[84px]`, `text-[132px]`, `text-[150px]` on `/display` (`Display.tsx` lines 398, 602, 740), `.join-name` `clamp(5.25rem, 25vw, 10.5rem)`, `.scene-readout` `clamp(2rem, 9vw, 2.75rem)`, toasts on display `clamp(18px, 2.4vw, 42px)`.
   - There is no fixed type scale; see Inconsistencies.
 - Wordmark: `Wordmark` in `ui.tsx` (`.word`, `.word-txt`, `.word-sig`): text "نبضة" black with a knocked-out stroke in `--cut-bg`, the ECG trace is the baseline and only the R-peak rises above the letters. Short mark: `PulseMark`. Both animate via `.word-beat` (lub-dub, 1.6 s default, uses `--beat` when present).
 
 ## Spacing
 
 No custom spacing tokens; Tailwind v4 default 4 px step is used (`gap-1.5`, `gap-2.5`, `px-3.5`, `py-2.5`, `p-5`, `px-6`). Fixed sizes seen repeatedly:
-- Touch targets: primary phone buttons `h-14` (56 px), code input and go button `4rem` (64 px, `.gate-code`, `.gate-go`), `IconButton` `size-9` or `size-8`, menu chips `CHIP_BTN = h-9`.
+- Touch targets: primary phone buttons `h-14` (56 px), code cells 4.5rem, `Button size="lg"` and matching `ConfirmButton` `min-h-13` (52 px), `IconButton` `size-11`, `size-9` or `size-8`, menu chips `CHIP_BTN = h-11 sm:h-9`.
 - Answer card minimum on phone `min-h-[118px]` (`Play.tsx` line 762).
 - Page paddings on organiser: `px-3 py-3 sm:px-6 sm:py-4`, grid gap `gap-2.5 sm:gap-4`.
 - Projector uses viewport units for spacing (`px-[2vw]`, `gap-[1vw]`, `bottom-[6vh]`) and fixed pixel columns for rows.
-- Safe areas: `env(safe-area-inset-bottom)` in the Home sections (`.home-hero`, `.home-sec`).
+- Safe areas: `env(safe-area-inset-bottom)` in `.home-foot` and the organiser dock.
 
 ## Shape
 
@@ -98,15 +98,15 @@ Rule: periodic motion takes its tempo from the pulse. Motion must carry informat
 - `--beat`: seconds per heartbeat, `beatSeconds(ms) = 0.42 + 1.78 * clamp(ms/30000)`, continuous from about 2.2 s at round start to 0.42 s at zero. `stateStyle` rounds it to 0.25 s and floors at 0.5 s so CSS animations are not re-timed 60 times a second. `BAR_FULL_MS = 30000` must match server `startSeconds`.
 - Lane (`Lane` in `game.tsx`, `.lane`, `.lane-run`, `.lane-cover`, `.lane-line`, `.lane-flat`): trace mask `client/public/trace.svg` repeated; the elapsed part is a cover moved with `transform` (never `width`) so eight live lanes hold 60 fps. `--tile`, `--amp`, `--glow`, `--line` tune size. `.lane-drift` is constant-speed decorative flow for hero only.
 - Danger: `.alarm` (red vignette on screen edges, per `--beat`), `.alarm-channel` (per-channel on display), `.beat` (scale 1.04), `.beat-danger` (double lub-dub, up to 1.13, ends in rest). `.blink` live indicator (stepped).
-- Entrances: `.rise-in` (0.56 s, translateY 10), `.thump`, `.veil-in`, `.veil-out`, `.float-up`, `.rise-bar`, `.bar` and `.bar-fill` (clip-path growth), `.ecg-draw`, `.boot` (1.6 s once per session).
-- Home practice and lab: `.demo-jolt` (`is-up`, `is-down`, `is-hold`; score change floating from the practice lane), `.home-try-dot::after` with `@keyframes try-ping` (2.2 s ping on the practice call-to-action dot). Both are in the reduced-motion list.
+- Entrances: `.rise-in` (0.56 s, translateY 10), `.thump`, `.veil-in`, `.veil-out`, `.float-up`, `.rise-bar`, `.bar` and `.bar-fill` (clip-path growth), `.ecg-draw`.
+- Home practice and lab: `.demo-jolt` (`is-up`, `is-down`, `is-hold`). Channel change on Home: `.home-stage.is-tuned` with `.home-sweep` (0.62 s right to left, like a monitor redraw). Page change: `.beat-cut` (two halves shut on a trace, then part). Bank tile selection: `@keyframes art-beat`. All are in the reduced-motion lists.
 - Timing vars: `--t-tap: 0.16s`, `--t-state: 0.32s`, `--t-enter: 0.56s`; easing `--ease-monitor: cubic-bezier(0.2, 0.7, 0.3, 1)`.
 - Press feedback: `.tap` (scale 0.97, `touch-action: manipulation`); `Button` `active:scale-[0.97]`; `IconButton` `active:scale-90`. Vibration is never relied on (not on iOS).
 - Curtain (`Curtain` in `game.tsx`, `.curtain-*`): full-screen result panel. Enter styles `drop` (display) and `bloom` (phone, with `.curtain-flash` in `--tone`). Exit is always the same: a trace wave (`.curtain-cut`) cuts the panel in two halves that slide away. Constants `CURTAIN_OUT_MS = 1480`, `CURTAIN_OPEN_MS = 820`. Stacking: `.curtain-set` z 60, `.curtain-front` z 70, `.boot` z 80.
 - Answer reveal: `.opt-right` nudge twice plus a green trace across the card; `.opt-wrong` shrink; others `.opt-mute`.
 - Card state skins: `.frost`/`.frosted` (ice growth and breathing), `.gilded`/`.halo` (gold), `.skin-frost`, `.skin-gold` (sweep), `.skin-time` (wave).
 - Toasts: `.toast-note` drops in, lifts out, with `.toast-bar` draining as lifetime indicator; tone color injected via `--tint`.
-- Z-index layers in use: lane content below; scroll thumb `z-40`; menu `z-50`; curtain 60/70; Display toasts `z-[60]`; Play toasts `z-[70]`; boot 80.
+- Z-index layers in use: lane content below; scroll thumb `z-40`; menu `z-50`; curtain 60/70; Display toasts `z-[60]`; Play toasts `z-[70]`; page cut (`.beat-cut`) 90.
 
 ## Components
 
@@ -140,21 +140,20 @@ Shared atoms live in `client/src/components/ui.tsx`; game pieces in `game.tsx`; 
 | `BankArt`, `LevelArt` | `components/art.tsx` | `.art-grid`, `.art-tile`, `.is-on`, `.is-large`, `.is-compact` | picture cards for banks and stages |
 | `Badge`, `Dot`, `Rate`, `Stat`, `StatRow`, `Panel`, `Grid`, `Row`, `Cell`, `Empty`, `Loading`, `More`, `DateRange`, `QuestionEditor` | `pages/console/shared.tsx` | `Badge` tones safe, warn, danger, signal, mute | owner console pages |
 | `.opt` answer card | `index.css` | `--opt` slot color; `.opt-on`, `.opt-right`, `.opt-wrong`, `.opt-mute` | the four answers on `/play` |
-| `.gate`, `.gate-code`, `.gate-go` | `index.css` | n/a | room code entry on Home |
-| `.home-bar`, `.home-link`, `.home-ghost`, `.home-make` | `index.css`, `pages/Home.tsx` | n/a | sticky header on `/`; always shows «أنشئ غرفة» |
-| `.doors`, `.door-join`, `.door-make` (primary), `.door-show`, `.home-try`, `.home-try-dot` | `index.css`, `pages/Home.tsx` | `.door-make` primary; the join door holds the `.gate` code field | three entry doors in the hero plus the «جرّب جولة» button |
-| `.demo-*` (board, row, clock, opt, q, flash, jolt, result, medal, start...) | `index.css`, `pages/home/Practice.tsx`, `pages/home/demo.ts` | n/a | section ٠١ «جرّب جولة»: client-only practice round, no socket |
-| `.lab-*` (stage, deck, card, side, stats, read, time...) | `index.css`, `pages/home/CardLab.tsx` | `.lab-dark` | section ٠٢ «مختبر البطاقات»: card demo using `CARD_LOOK` |
-| `.hall-*` (screen, phone, opt, code, slider, art, n) | `index.css`, `pages/Home.tsx` | n/a | section ٠٣ «القاعة»: projector and phone mock |
+| `PulseLine`, `PulseTabs`, `PulseTransition`, `PulseLink`, `useGo`, `useCut` | `components/pulse.tsx` | `.beat-tabs` (`is-solid` on a surface), `.beat-cut` | live canvas trace that beats an element as it passes, tabs whose indicator is a beat, pulse page transition |
+| `.home`, `.home-stage`, `.home-sweep`, `.home-foot` | `index.css`, `pages/Home.tsx` | `is-join`, `is-try`, `is-cards`, `is-tuned` | one-screen Home with three channels |
+| `.join-*` (monitor, line, name, title, doors, code, cell, input, make) | `index.css`, `pages/Home.tsx` | `is-on`, `is-next` | first channel: name on the trace, room code, create room |
+| `.demo-*` (board, row, clock, opt, q, flash, jolt, result, medal, start...) | `index.css`, `pages/home/Practice.tsx`, `pages/home/demo.ts` | n/a | channel «جرّب» (`/#try`): client-only practice round, no socket |
+| `.lab-*` (stage, deck, card, side, stats, read, time...) | `index.css`, `pages/home/CardLab.tsx` | `.lab-dark` | channel «البطاقات» (`/#cards`): card demo using `CARD_LOOK` |
 | `RouteBoundary`, lazy routes | `App.tsx` | n/a | recovery screen (Wordmark plus «أعد المحاولة» `Button`); Play, Display, Admin, Owner are `lazy()` with one reload retry (`reloadOnce`, key `nabda:chunk-reload`); Home is eager |
-| Removed | n/a | n/a | `.hero`, `.hero-cue`, `.reveal`, `.rule`, `.scene`, `.rank-box`, `.seat`, `.gate-note` no longer exist |
+| Removed | n/a | n/a | `.hero`, `.hero-rail`, `.hero-line`, `.boot`, `.gate*`, `.home-bar`, `.home-sec`, `.doors`, `.door-*`, `.home-try*`, `.hall-*`, `.hero-cue`, `.reveal`, `.rule`, `.scene`, `.rank-box`, `.seat`, `.gate-note` no longer exist |
 | `.rail`, `.rail-item`, `.rail-mark`, `.side-row`, `.console-body`, `.modal-veil`, `.modal-card`, `.create-*` | `index.css` | `data-on='true'` for selected | owner console shell and create-room flow |
 
 ## Layout and breakpoints
 
 Tailwind default breakpoints in use (counts of prefixed utilities): `sm:` 91 (640 px, the main phone/desktop switch), `lg:` 15 (1024 px, console floating drawer), `md:` 6, `xl:` 7 (1280 px). `index.css` media queries at 640, 1024, and max 640 / 1240. `useWide('(min-width: 640px)')` in `ui.tsx` switches structure (not size) in JS so hidden duplicates do not keep animating.
 
-- `/` Home (`pages/Home.tsx`, parts in `pages/home/`): content max `max-w-6xl`. Sticky `.home-bar` header always shows «أنشئ غرفة». `.home-hero` holds three `.doors`: join code gate (`.gate`), `.door-make` (primary), `.door-show`; plus the `.home-try` button. Then sections ٠١ «جرّب جولة» (`#try`, `.demo-*`, client-only practice round), ٠٢ «مختبر البطاقات» (`#cards`, `.lab-*`), ٠٣ «القاعة» (`#hall`, `.hall-*`); footer `h-14`. `.hero-rail` and `.hero-line` still exist in `index.css`. Always dark.
+- `/` Home (`pages/Home.tsx`, parts in `pages/home/`): exactly one viewport high, no page scroll. A stage and a bottom `PulseTabs` with three channels: ادخل (name on the live trace, room code that opens the room on the fourth character, create room), جرّب, البطاقات. The channel lives in the hash.
 - `/play` team phone (`pages/Play.tsx`): single column, one hand, target width 375 px, viewport locked (`maximum-scale=1, user-scalable=no`). Buttons `h-14`, answer cards min 118 px, four answers laid out per option count (2 columns on phone). Toasts `max-w-md` at bottom. Always dark in code.
 - `/display` projector (`pages/Display.tsx`): target 1920x1080, nothing under 28 px for key content in the original brief; rows are a fixed grid `grid-cols-[64px_340px_minmax(0,1fr)_168px_148px]`, height 86 to 128 px, up to 8 teams with live lanes; type up to 150 px; spacing in `vw`/`vh`. Always dark. Has a phone branch (`phone ? 'text-[56px]' : 'text-[132px]'`, line 602).
 - `/admin` organiser (`pages/Admin.tsx`): laptop first but phone usable; container `max-w-[1560px]`, from `xl` a two-column grid `minmax(0,1fr) 432px`; team rows are grid `30px minmax(120px,210px) 104px 88px minmax(0,1fr) auto`; dense text 12 to 14 px. Dark in code.
@@ -241,5 +240,6 @@ Total distinct inconsistency items: 11 (items 1 to 3 and 5 contain multiple loca
 
 ## Change log
 
+- 2026-12-31 (update): Home became one screen with three channels; `components/pulse.tsx` added; organiser under 1280 px uses tabs (اللاعبون، النقاط، الأسئلة، الغرفة) with a bottom round dock and tap-to-open player rows; bank tiles keep their pictures with equal heights and a beat on the selected label; create page remembers the last setup on the device.
 - 2026-10-10 (update): Landing page rewrite recorded (home-bar, three doors, practice `.demo-*`, card lab `.lab-*`, hall `.hall-*`); removed classes listed; App.tsx lazy routes and `RouteBoundary`; motion list gains `.demo-jolt` and `try-ping`; decision 11 added.
 - 2026-10-10: First version. Extracted from `client/src/index.css`, `components/*`, `lib/cards.tsx`, `pages/*`, `pages/console/*`, `client/index.html`, `client/public`. Status APPROVED as a description of shipped UI by instruction of the owner; the open items above are not approved changes.

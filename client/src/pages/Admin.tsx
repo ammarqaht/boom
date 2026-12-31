@@ -8,7 +8,6 @@ import {
   Button,
   CHIP_BTN,
   ErrorNote,
-  HomeLink,
   ConfirmButton,
   IconButton,
   Menu,
@@ -18,6 +17,7 @@ import {
   stateStyle,
   teamLevel,
   useTheme,
+  useQr,
   useWide,
   type MenuAction,
   Wordmark,
@@ -65,9 +65,29 @@ import {
   TheEnd,
   useReorderSlide,
 } from '../components/game';
+import { PulseLink, PulseTabs, useCut } from '../components/pulse';
 import { countOf } from '../lib/arabic';
 
 const SESSION_KEY = 'nabda:admin';
+const SETUP_KEY = 'nabda:last-setup';
+
+type Setup = { name: string; bankIds: string[]; difficulty: Level };
+
+function loadSetup(): Partial<Setup> {
+  try {
+    return JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as Partial<Setup>;
+  } catch {
+    return {};
+  }
+}
+
+function saveSetup(setup: Setup) {
+  try {
+    localStorage.setItem(SETUP_KEY, JSON.stringify(setup));
+  } catch {
+    return;
+  }
+}
 
 /**
  * بطاقةٌ مصوّرة تُنتقى — للبنوك والمراحل.
@@ -119,7 +139,8 @@ function BankPicker({
 }) {
   return (
     <>
-      <div className="mb-3 flex justify-end">
+      <div className="mb-1 flex items-center justify-between">
+        <span className="text-sm font-bold text-muted">بنوك الأسئلة</span>
         <MiniAction onClick={onAll}>
           {chosen.length === banks.length ? 'إلغاء الكل' : 'تحديد الكل'}
         </MiniAction>
@@ -182,8 +203,12 @@ export default function Admin() {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [error, setError] = useState('');
   const [bankIds, setBankIds] = useState<string[]>([]);
-  const [difficulty, setDifficulty] = useState<Level>('middle');
-  const [roomName, setRoomName] = useState('');
+  const [difficulty, setDifficulty] = useState<Level>(
+    () => LEVELS.find((l) => l.id === loadSetup().difficulty)?.id ?? 'middle',
+  );
+  const [roomName, setRoomName] = useState(() => loadSetup().name ?? '');
+  const cut = useCut();
+  const wide = useWide();
   const [feed, setFeed] = useState<FeedItem[]>([]);
   /* الأسماءُ الحقيقية: تصل المنظّمَ وحده في قناته، لا في حال الغرفة العامة */
   const [names, setNames] = useState<Record<string, string>>({});
@@ -195,7 +220,8 @@ export default function Admin() {
       .then((r) => r.json())
       .then((list: Bank[]) => {
         setBanks(list);
-        setBankIds(list.length ? [list[0].id] : []);
+        const kept = (loadSetup().bankIds ?? []).filter((id) => list.some((b) => b.id === id));
+        setBankIds(kept.length ? kept : list.slice(0, 1).map((b) => b.id));
       })
       .catch(() => setError('تعذّر تحميل بنوك الأسئلة'));
   }, []);
@@ -282,7 +308,8 @@ export default function Admin() {
     );
     if (!res.ok) return setError(res.error);
     saveAdminSession({ code: res.code, adminKey: res.adminKey });
-    setRoom(res.state);
+    saveSetup({ name: roomName.trim(), bankIds, difficulty });
+    cut(() => setRoom((now) => now ?? res.state));
   };
 
   /* الوقتُ يُعدّ هنا بين رسائل السيرفر (lib/clock.ts) */
@@ -306,15 +333,15 @@ export default function Admin() {
        */
       <div className="create">
         <header className="create-head">
-          <Wordmark className="text-4xl sm:text-5xl" />
-          <span className="create-kicker">غرفة جديدة</span>
+          <Wordmark className="text-3xl sm:text-5xl" />
           <input
             value={roomName}
             onChange={(event) => setRoomName(event.target.value)}
             placeholder="اسم الغرفة"
             aria-label="اسم الغرفة"
             maxLength={40}
-            autoFocus
+            autoFocus={wide && !roomName}
+            onFocus={(event) => event.target.select()}
             className="create-name"
           />
         </header>
@@ -352,15 +379,23 @@ export default function Admin() {
 
         <footer className="create-dock">
           <ErrorNote>{error}</ErrorNote>
-          <Button
-            size="lg"
-            className="w-full"
-            onClick={createRoom}
-            disabled={bankIds.length === 0 || !roomName.trim()}
-          >
-            أنشئ الغرفة
-          </Button>
-          <HomeLink />
+          <div className="create-doors">
+            <PulseLink
+              to="/"
+              aria-label="الصفحة الرئيسية"
+              title="الصفحة الرئيسية"
+              className="tap flex w-13 items-center justify-center rounded-chip text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line-2)] hover:bg-surface-2"
+            >
+              <ArrowIcon size={18} className="-scale-x-100" />
+            </PulseLink>
+            <Button
+              size="lg"
+              onClick={createRoom}
+              disabled={bankIds.length === 0 || !roomName.trim()}
+            >
+              أنشئ الغرفة
+            </Button>
+          </div>
         </footer>
       </div>
     );
@@ -403,6 +438,8 @@ const STATUS: Record<RoomState['status'], string> = {
   finished: 'انتهت اللعبة',
 };
 
+type ConsoleTab = 'players' | 'score' | 'questions' | 'room';
+
 function Console({
   room,
   banks,
@@ -435,6 +472,9 @@ function Console({
   const over = room.status === 'finished' && room.standings;
   const last = room.history[room.history.length - 1] ?? null;
   const wide = useWide();
+  const desk = useWide('(min-width: 1280px)');
+  const [tab, setTab] = useState<ConsoleTab>('players');
+  const [openTeam, setOpenTeam] = useState<string | null>(null);
   useRoundEndToast(room);
 
   /*
@@ -443,10 +483,16 @@ function Console({
    *   والنقاط تتبع ترتيب الانضمام ولا تتحرّك أبداً — فالمنظّم يضغط فيها
    *   أزراراً، ولو تبدّلت المواضع تحت إصبعه لأضاف النقطة إلى غير صاحبها.
    */
-  const ranked = [...room.teams].sort((a, b) => {
+  const sorted = [...room.teams].sort((a, b) => {
     if (a.flatlined !== b.flatlined) return a.flatlined ? 1 : -1;
     return b.timeMs - a.timeMs || b.score - a.score;
   });
+  const held = useRef<string[]>([]);
+  const opened = room.teams.some((t) => t.id === openTeam) && !wide;
+  if (!opened) held.current = sorted.map((t) => t.id);
+  const ranked = opened
+    ? [...sorted].sort((a, b) => held.current.indexOf(a.id) - held.current.indexOf(b.id))
+    : sorted;
   const joined = useRef(new Map<string, number>());
   const byJoin = useMemo(() => {
     for (const t of room.teams) {
@@ -467,13 +513,14 @@ function Console({
   };
 
   const flash = (message: string) => {
+    if (!wide) return toast(message);
     setNote(message);
     setTimeout(() => setNote(''), 2000);
   };
 
   const copy = (url: string, label: string) => {
     void navigator.clipboard.writeText(url);
-    flash(`نُسخ ${label}`);
+    if (wide) flash(`نُسخ ${label}`);
   };
 
   const start = async () => {
@@ -529,6 +576,131 @@ function Console({
     { label: 'بطاقات اللاعبين', icon: <SparkIcon size={17} />, onClick: () => setShowCards(true) },
   ];
 
+  const round = (
+    <RoundPanel
+      room={room}
+      banks={banks}
+      live={live}
+      idle={idle}
+      docked={!desk}
+      onStart={start}
+      onSend={send}
+      onBanks={() => setShowBanks(true)}
+    />
+  );
+
+  const players = over ? (
+    <>
+      <RevealControl room={room} />
+      <section className="tile px-4 py-6 sm:px-6">
+        <Standings compact standings={room.standings!} names={room.reveal?.names} />
+      </section>
+      {/* رأي المنظّم كرأي اللاعب: كلاهما لعب، وأسفلَ الترتيب لا نافذةً تعترض */}
+      <div className="mx-auto w-full max-w-md">
+        <CommentCard onSend={(payload) => ask('feedback:comment', payload)} />
+        <TheEnd
+          primary="غرفة جديدة"
+          onPrimary={() => leaveRoom('/admin')}
+          onHome={() => leaveRoom('/')}
+        />
+      </div>
+    </>
+  ) : (
+    <>
+      <LivesPanel room={room} />
+      <div className="hidden items-baseline justify-between gap-3 xl:flex">
+        <b className="text-[15px] font-black sm:text-[16px]">
+          اللاعبون <span className="font-bold text-faint">({room.teams.length})</span>
+        </b>
+        <span className="tnum text-[12px] font-medium text-faint sm:text-[12.5px]">
+          {countOf(room.teams.filter((t) => !t.flatlined).length, {
+            one: 'نبضة حيّة واحدة',
+            two: 'نبضتان حيّتان',
+            few: 'نبضات حيّة',
+            many: 'نبضة حيّة',
+          })}
+        </span>
+      </div>
+
+      {room.status === 'paused' && (
+        <div className="flex items-center justify-center gap-2.5 rounded-chip bg-signal-2 px-3 py-2 text-center text-sm font-black text-signal">
+          <PauseIcon size={15} />
+          الجولة موقوفة
+        </div>
+      )}
+
+      {room.teams.length === 0 ? (
+        <Invite code={room.code} url={playUrl} name={room.name} />
+      ) : (
+        <div ref={board} className="grid content-start gap-2.5">
+          {ranked.map((team, i) => (
+            <TeamRow
+              key={team.id}
+              team={team}
+              rank={i + 1}
+              running={live}
+              inRound={live || room.status === 'countdown' || room.status === 'paused'}
+              wide={wide}
+              open={team.id === openTeam}
+              onOpen={() => setOpenTeam((now) => (now === team.id ? null : team.id))}
+              onAdjust={(seconds) => send('admin:adjustTime', { teamId: team.id, seconds })}
+              onRemove={() => send('admin:removeTeam', { teamId: team.id })}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
+
+  const links = (
+    <Panel title="روابط الغرفة" tour="links">
+      <div className="grid gap-1.5">
+        <LinkRow
+          icon={<UsersIcon size={15} />}
+          label="رابط اللاعبين"
+          onCopy={() => copy(playUrl, 'رابط اللاعبين')}
+        />
+        <LinkRow
+          icon={<ScreenIcon size={15} />}
+          label="رابط شاشة العرض"
+          onCopy={() => copy(displayUrl, 'رابط شاشة العرض')}
+        />
+        <LinkRow
+          icon={<HistoryIcon size={15} />}
+          label="رابط المنظّم"
+          onCopy={() => copy(adminUrl, 'رابط المنظّم')}
+        />
+      </div>
+    </Panel>
+  );
+
+  const standings =
+    room.teams.length > 0 ? (
+      <StandingsPanel
+        teams={room.teams}
+        names={names}
+        last={last}
+        rounds={room.history.length}
+        big={!desk}
+        onAdjust={(teamId, points) => send('admin:adjustScore', { teamId, points })}
+      />
+    ) : null;
+
+  const questions =
+    feed.length > 0 ? (
+      <QuestionFeed feed={feed} onReport={(payload) => send('admin:report', payload)} />
+    ) : null;
+
+  const details = (
+    <Panel title="تفاصيل آخر جولة">
+      {last ? (
+        <ResultBars awards={last.awards} />
+      ) : (
+        <p className="py-5 text-center text-sm text-muted">لم تُلعب أي جولة بعد</p>
+      )}
+    </Panel>
+  );
+
   return (
     <div className="flex h-full flex-col">
       {/*
@@ -546,24 +718,24 @@ function Console({
             <span className="flex size-8 shrink-0 items-center justify-center rounded-chip bg-signal-ink text-white sm:size-9">
               <PulseMark size={20} />
             </span>
-            <b className="text-[15px] font-black sm:text-[16px]">نبضة</b>
+            <b className="hidden text-[16px] font-black sm:block">نبضة</b>
 
             {/* الرمز شارةٌ لا رقمٌ عائم: يُقرأ من بعيد ويُملى على القاعة */}
             <b
               dir="ltr"
-              className="tnum rounded-chip bg-signal-2 px-2 py-0.5 text-[13px] font-black tracking-[0.18em] text-signal-ink sm:px-3 sm:py-1 sm:text-[15px] sm:tracking-[0.25em]"
+              className="tnum rounded-chip bg-signal-2 px-3 py-1 text-[15px] font-black tracking-[0.18em] text-signal-ink sm:tracking-[0.25em]"
             >
               {room.code}
             </b>
             {/* الاسم يُذكّر المنظّم أيّ نشاطٍ هذا حين يفتح غرفتين معاً */}
             <span
-              className="max-w-[12ch] truncate text-[12px] font-medium text-muted sm:max-w-[18ch] sm:text-[13px]"
+              className="hidden max-w-[18ch] truncate text-[13px] font-medium text-muted sm:block"
               title={room.name}
             >
               {room.name}
             </span>
 
-            <span className="flex items-center gap-1.5 text-[12px] font-bold text-muted sm:gap-2 sm:text-[13px]">
+            <span className="flex items-center gap-1.5 text-[13px] font-bold whitespace-nowrap text-muted sm:gap-2">
               <i
                 className={`size-2 rounded-full ${
                   live ? 'blink bg-safe' : room.status === 'paused' ? 'blink bg-warn' : 'bg-faint'
@@ -579,7 +751,7 @@ function Console({
             عددٌ لا يُتّخذ عليه قرار: المنظّم يسأل «أيُّ جولةٍ نحن فيها؟»
             لا «كم مضى؟». فصار رقماً واحداً حيث ينظر أصلاً.
           */}
-            <span className="tnum text-[12px] font-bold text-muted sm:text-[13px]">
+            <span className="tnum hidden text-[13px] font-bold text-muted sm:block">
               الجولة <b className="font-black text-ink">{room.round}</b>
             </span>
 
@@ -628,154 +800,70 @@ function Console({
         </div>
       </header>
 
-      {/*
-       * overscroll-contain: التمرير لا يتسلسل إلى الصفحة تحته حين يبلغ
-       * المحتوى طرفه — فلا ترتدّ اللوحة على الجوال ولا تُسحب الصفحة كلها.
-       */}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      {!desk && (
+        <PulseTabs
+          label="أقسام اللوحة"
+          value={tab}
+          onPick={setTab}
+          className="is-solid shrink-0 bg-surface px-3 pt-1"
+          tabs={[
+            { id: 'players', label: 'اللاعبون', count: room.teams.length },
+            { id: 'score', label: 'النقاط' },
+            { id: 'questions', label: 'الأسئلة' },
+            { id: 'room', label: 'الغرفة' },
+          ]}
+        />
+      )}
+
+      <div key={desk ? 'desk' : tab} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto grid max-w-[1560px] gap-2.5 px-3 py-3 sm:gap-4 sm:px-6 sm:py-4 xl:grid-cols-[minmax(0,1fr)_432px] xl:items-start">
-          {/* على الجوال تتصدّر لوحة الجولة، فزرّ البدء لا يُبحث عنه بالتمرير */}
-          <div className="xl:hidden">
-            <RoundPanel
-              room={room}
-              banks={banks}
-              live={live}
-              idle={idle}
-              onStart={start}
-              onSend={send}
-              onBanks={() => setShowBanks(true)}
-            />
-          </div>
+          {(desk || tab === 'players') && (
+            <main data-tour="teams" className="grid content-start gap-2.5">
+              {players}
+            </main>
+          )}
 
-          <main data-tour="teams" className="grid content-start gap-2.5">
-            {over ? (
-              <>
-                <RevealControl room={room} />
-                <section className="tile px-4 py-6 sm:px-6">
-                  <Standings compact standings={room.standings!} names={room.reveal?.names} />
-                </section>
-                {/* رأي المنظّم كرأي اللاعب: كلاهما لعب، وأسفلَ الترتيب لا نافذةً تعترض */}
-                <div className="mx-auto w-full max-w-md">
-                  <CommentCard onSend={(payload) => ask('feedback:comment', payload)} />
-                  <TheEnd
-                    primary="غرفة جديدة"
-                    onPrimary={() => leaveRoom('/admin')}
-                    onHome={() => leaveRoom('/')}
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <LivesPanel room={room} />
-                <div className="flex items-baseline justify-between gap-3">
-                  <b className="text-[15px] font-black sm:text-[16px]">
-                    اللاعبون <span className="font-bold text-faint">({room.teams.length})</span>
-                  </b>
-                  <span className="tnum text-[12px] font-medium text-faint sm:text-[12.5px]">
-                    {countOf(room.teams.filter((t) => !t.flatlined).length, {
-                      one: 'نبضة حيّة واحدة',
-                      two: 'نبضتان حيّتان',
-                      few: 'نبضات حيّة',
-                      many: 'نبضة حيّة',
-                    })}
-                  </span>
-                </div>
-
-                {room.status === 'paused' && (
-                  <div className="flex items-center justify-center gap-2.5 rounded-chip bg-signal-2 px-3 py-2 text-center text-sm font-black text-signal">
-                    <PauseIcon size={15} />
-                    الجولة موقوفة
-                  </div>
+          {desk ? (
+            <aside className="grid content-start gap-4">
+              {round}
+              {links}
+              {standings}
+              {questions}
+              {details}
+            </aside>
+          ) : (
+            tab !== 'players' && (
+              <div className="rise-in grid content-start gap-2.5">
+                {tab === 'score' && (
+                  <>
+                    {standings}
+                    {details}
+                  </>
                 )}
-
-                {room.teams.length === 0 ? (
-                  <div className="tile flex flex-col items-center gap-2.5 px-3 py-7 text-center sm:gap-3 sm:px-4 sm:py-10">
-                    <PulseMark size={26} className="text-faint" />
-                    <p className="text-muted">لم ينضم أحد بعد</p>
-                  </div>
-                ) : (
-                  <div ref={board} className="grid content-start gap-2.5">
-                    {ranked.map((team, i) => (
-                      <TeamRow
-                        key={team.id}
-                        team={team}
-                        rank={i + 1}
-                        running={live}
-                        inRound={live || room.status === 'countdown' || room.status === 'paused'}
-                        wide={wide}
-                        onAdjust={(seconds) =>
-                          send('admin:adjustTime', { teamId: team.id, seconds })
-                        }
-                        onRemove={() => send('admin:removeTeam', { teamId: team.id })}
-                      />
-                    ))}
-                  </div>
+                {tab === 'questions' &&
+                  (questions ?? (
+                    <div className="tile flex flex-col items-center gap-3 py-10">
+                      <PulseMark size={26} className="text-faint" />
+                      <p className="text-muted">لا أسئلة بعد</p>
+                    </div>
+                  ))}
+                {tab === 'room' && (
+                  <>
+                    <Invite code={room.code} url={playUrl} name={room.name} />
+                    {links}
+                  </>
                 )}
-              </>
-            )}
-          </main>
-
-          <aside className="grid content-start gap-4">
-            <div className="hidden xl:block">
-              <RoundPanel
-                room={room}
-                banks={banks}
-                live={live}
-                idle={idle}
-                onStart={start}
-                onSend={send}
-                onBanks={() => setShowBanks(true)}
-              />
-            </div>
-
-            <Panel title="روابط الغرفة" tour="links">
-              <div className="grid gap-1.5">
-                <LinkRow
-                  icon={<UsersIcon size={15} />}
-                  label="رابط اللاعبين"
-                  onCopy={() => copy(playUrl, 'رابط اللاعبين')}
-                />
-                <LinkRow
-                  icon={<ScreenIcon size={15} />}
-                  label="رابط شاشة العرض"
-                  onCopy={() => copy(displayUrl, 'رابط شاشة العرض')}
-                />
-                <LinkRow
-                  icon={<HistoryIcon size={15} />}
-                  label="رابط المنظّم"
-                  onCopy={() => copy(adminUrl, 'رابط المنظّم')}
-                />
               </div>
-            </Panel>
-
-            {room.teams.length > 0 && (
-              <StandingsPanel
-                teams={room.teams}
-                names={names}
-                last={last}
-                rounds={room.history.length}
-                onAdjust={(teamId, points) => send('admin:adjustScore', { teamId, points })}
-              />
-            )}
-
-            {feed.length > 0 && (
-              <QuestionFeed feed={feed} onReport={(payload) => send('admin:report', payload)} />
-            )}
-
-            {/*
-             * آخر جولة تبقى معروضة حتى بعد أن تبدأ التالية: المنظّم يُعلن
-             * النتيجة وهو يدير الجولة الجديدة، فلا تُسحب من تحت يده.
-             */}
-            <Panel title="تفاصيل آخر جولة">
-              {last ? (
-                <ResultBars awards={last.awards} />
-              ) : (
-                <p className="py-5 text-center text-sm text-muted">لم تُلعب أي جولة بعد</p>
-              )}
-            </Panel>
-          </aside>
+            )
+          )}
         </div>
       </div>
+
+      {!desk && (
+        <div className="shrink-0 border-t border-line bg-surface px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {round}
+        </div>
+      )}
 
       <CountdownGate ms={room.countdownMs} on={room.status === 'countdown'} />
       {touring && <Tour name="console" steps={CONSOLE_TOUR} onDone={() => setTouring(false)} />}
@@ -861,7 +949,7 @@ function BanksDialog({
   return (
     <Modal title="بنوك الأسئلة ومستواها" onClose={onClose}>
       <div className="mb-4">
-        <span className="mb-2 block text-sm font-bold tracking-[0.08em] text-muted">المرحلة</span>
+        <span className="mb-2 block text-sm font-bold text-muted">المرحلة</span>
         <LevelPicker value={level} onPick={setLevel} />
       </div>
 
@@ -1305,6 +1393,7 @@ function RoundPanel({
   banks,
   live,
   idle,
+  docked,
   onStart,
   onSend,
   onBanks,
@@ -1313,6 +1402,7 @@ function RoundPanel({
   banks: Bank[];
   live: boolean;
   idle: boolean;
+  docked?: boolean;
   onStart: () => void;
   onSend: (event: string, payload?: unknown) => void;
   /** يفتح نافذة البنوك والمستوى — بين الجولات */
@@ -1322,7 +1412,7 @@ function RoundPanel({
   const onRestart = () => onSend('admin:resetAll');
 
   return (
-    <section data-tour="round" className="tile p-3 sm:p-4">
+    <section data-tour="round" className={docked ? 'mx-auto max-w-xl' : 'tile p-4'}>
       {/*
        * اللعبة المنتهية لا تُستأنف: بابُها الوحيد «بدء من جديد» بضغطٍ
        * مطوّل — يُصفّر النقاط والجولات ويردّ الحال إلى انتظارٍ، ثم يظهر
@@ -1338,7 +1428,7 @@ function RoundPanel({
          * واحد في لحظةٍ واحدة — المنظّم ينظر إلى موضعٍ واحدٍ فيجد ما يفعل،
          * لا سطرين وبلاطةَ خبر.
          */
-        <div className="flex items-stretch gap-2.5 sm:gap-3">
+        <div className="grid auto-cols-fr grid-flow-col gap-2.5 sm:gap-3">
           {idle && (
             <Button
               size="lg"
@@ -1405,18 +1495,16 @@ function RoundPanel({
         وكان معه المستوى وعددُ أسئلة المجموعة: المستوى مكتوبٌ في مكانٍ آخر
         من اللوحة، وعددُ الأسئلة رقمٌ لا يُبنى عليه قرار — فذهبا.
       */}
-      <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-line pt-2.5 text-xs font-medium text-muted sm:mt-3 sm:pt-3">
+      <div
+        className={`flex items-center justify-between gap-3 text-[13px] font-medium text-muted ${docked ? 'mt-2' : 'mt-3 border-t border-line pt-3'}`}
+      >
         <span className="tnum">
+          {docked && <b className="font-black text-ink">الجولة {room.round} · </b>}
           {room.bankIds.length} من {countOf(banks.length, BANKS)}
         </span>
         {/* المنظّم يرى ما يراه اللاعبون: كم بقي من وقت الشراء قبل أن يُغلق المتجر */}
         {room.status === 'ended' && <BreakLeft ms={room.breakMs ?? 0} />}
       </div>
-
-      {/*
-       * الاختصار لا يُخمَّن: من لم يُخبَر به لن يجده — لكنه خبرٌ لمن له
-       * لوحةُ مفاتيح. وعلى الجوال سطرٌ يشغل ولا يُفيد، فيُطوى دون sm.
-       */}
     </section>
   );
 }
@@ -1542,6 +1630,7 @@ function StandingsPanel({
   names,
   last,
   rounds,
+  big,
   onAdjust,
 }: {
   teams: PublicTeam[];
@@ -1550,6 +1639,7 @@ function StandingsPanel({
   last: RoomState['result'] | null;
   /** عددُ الجولات المنتهية — به وحده (ومع تبدّل اللاعبين) يُعاد الفرز */
   rounds: number;
+  big?: boolean;
   onAdjust: (teamId: string, points: number) => void;
 }) {
   /* المعرّفاتُ مفروزةً: الحالُ تصل مرتّبةً بالنقاط، فترتيبُها يتبدّل بكل نقطة */
@@ -1577,17 +1667,14 @@ function StandingsPanel({
           const rank = frozen.rank.get(team.id) ?? 1;
           const award = last?.awards.find((a) => a.teamId === team.id);
           return (
-            <div
-              key={team.id}
-              className="grid grid-cols-[22px_minmax(0,1fr)_auto_auto_auto] items-center gap-2 border-b border-line-soft py-1.5 last:border-0"
-            >
+            <div key={team.id} className="score-row border-b border-line-soft py-1.5 last:border-0">
               <span
                 className={`tnum text-center text-[14px] ${rank === 1 ? 'font-black text-gold' : 'font-light text-faint'}`}
               >
                 {rank}
               </span>
               <span className="min-w-0">
-                <b className="block truncate text-[13.5px] font-bold">{team.name}</b>
+                <b className="block truncate text-[15px] font-bold xl:text-[13.5px]">{team.name}</b>
                 {names[team.id] && (
                   <span className="block text-[11px] leading-snug font-medium break-words text-faint">
                     {names[team.id]}
@@ -1615,7 +1702,7 @@ function StandingsPanel({
                       ? `${team.name} عند الصفر، لا نقطة تُخصم`
                       : `اخصم نقطة من ${team.name}`
                   }
-                  size={8}
+                  size={big ? 11 : 8}
                   disabled={team.score === 0}
                   onClick={() => onAdjust(team.id, -1)}
                 >
@@ -1627,7 +1714,7 @@ function StandingsPanel({
                 />
                 <IconButton
                   title={`أضف نقطة إلى ${team.name}`}
-                  size={8}
+                  size={big ? 11 : 8}
                   onClick={() => onAdjust(team.id, 1)}
                 >
                   <PlusIcon size={13} strokeWidth={2.6} />
@@ -1668,6 +1755,21 @@ function Panel({
   );
 }
 
+function Invite({ code, url, name }: { code: string; url: string; name: string }) {
+  const qr = useQr(url, '#0f1821ff', '#e4f0f8ff');
+  return (
+    <section className="tile flex flex-col items-center gap-4 px-4 py-6 text-center">
+      <b className="max-w-full truncate text-lg font-black">{name}</b>
+      <span className="size-44 rounded-card bg-ink p-3">
+        {qr && <img src={qr} alt="رمز الدخول إلى الغرفة" className="size-full" />}
+      </span>
+      <b dir="ltr" className="tnum text-5xl leading-none font-black tracking-[0.12em] text-signal">
+        {code}
+      </b>
+    </section>
+  );
+}
+
 /** سطر رابط: اسمه ونسخه — ولا يُعرض الرابط نفسه فلا يزدحم العمود */
 function LinkRow({
   icon,
@@ -1697,13 +1799,13 @@ function LinkRow({
         clearTimeout(timer.current);
         timer.current = setTimeout(() => setDone(false), 1600);
       }}
-      className={`flex w-full items-center gap-2 rounded-chip px-1.5 py-2.5 text-right transition sm:gap-2.5 sm:px-2 ${
+      className={`flex w-full items-center min-h-11 gap-2.5 rounded-chip px-2 text-right transition ${
         done ? 'bg-safe-2' : 'hover:bg-surface-2'
       }`}
     >
       <span className={`shrink-0 ${done ? 'text-safe-ink' : 'text-signal-ink'}`}>{icon}</span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[13px] font-bold sm:text-[13.5px]">
+        <span className="block text-[15px] font-bold sm:text-[13.5px]">
           {done ? 'نُسخ الرابط' : label}
         </span>
         {hint && !done && (
@@ -1731,6 +1833,8 @@ function TeamRow({
   running,
   inRound,
   wide,
+  open,
+  onOpen,
   onAdjust,
   onRemove,
 }: {
@@ -1740,6 +1844,8 @@ function TeamRow({
   /** جولةٌ قائمة (استعداد أو جريان أو إيقاف) — فيها تُقرأ شارات البطاقات */
   inRound: boolean;
   wide: boolean;
+  open: boolean;
+  onOpen: () => void;
   onAdjust: (seconds: number) => void;
   onRemove: () => void;
 }) {
@@ -1837,24 +1943,53 @@ function TeamRow({
     );
   }
 
+  const act =
+    'tnum h-11 rounded-chip text-[15px] font-black text-ink shadow-[inset_0_0_0_1px_var(--color-line-2)] transition active:scale-95 active:bg-surface-2';
+
   return (
     <div
       data-row={team.id}
       style={stateStyle(level, team.timeMs)}
-      className={`relative overflow-hidden p-2.5 ${skin}`}
+      className={`relative overflow-hidden ${skin}`}
     >
       <span className="bg-state absolute inset-y-0 start-0 z-[1] w-1" aria-hidden="true" />
-      <div className="relative flex items-center gap-2 ps-1.5">
-        <span className="tnum w-3.5 shrink-0 text-center text-[13px] font-light text-faint">
-          {rank}
-        </span>
-        <div className="min-w-0 flex-1">{name}</div>
-        <div className="shrink-0 text-center">{time}</div>
-      </div>
-      <div className="relative mt-2 flex items-center gap-2 ps-1.5">
-        <div className="min-w-0 flex-1">{lane}</div>
-        {buttons}
-      </div>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-expanded={open}
+        className="relative grid w-full grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-2 px-3.5 py-2.5 text-start"
+      >
+        <span className="tnum text-center text-[15px] font-light text-faint">{rank}</span>
+        {name}
+        <b
+          className={`tnum text-2xl leading-none font-black ${team.flatlined ? 'text-danger' : team.waiting ? 'text-faint' : 'ink-state'}`}
+        >
+          {team.waiting ? '-' : formatTime(team.timeMs)}
+        </b>
+        <span className="col-span-3 block">{lane}</span>
+      </button>
+      {open && (
+        <div className="rise-in relative grid grid-cols-3 gap-2 px-3.5 pb-3">
+          <button type="button" className={act} onClick={() => onAdjust(5)} aria-label="أضف 5 ثوان">
+            +5
+          </button>
+          <button
+            type="button"
+            className={act}
+            onClick={() => onAdjust(-5)}
+            aria-label="اخصم 5 ثوان"
+          >
+            −5
+          </button>
+          <ConfirmButton
+            bare
+            tone="remove"
+            label={`اطرد ${team.name}`}
+            glyph="طرد"
+            onConfirm={onRemove}
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -1,98 +1,121 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { Credit, Wordmark, prefersReducedMotion, useTheme } from '../components/ui';
-import { Lane } from '../components/game';
-import { ScreenIcon, SlidersIcon, UsersIcon } from '../components/icons';
+import { useEffect, useRef, useState } from 'react';
+import { Credit, useTheme } from '../components/ui';
+import { CardsIcon, PlayIcon, SlidersIcon, UsersIcon } from '../components/icons';
+import { PulseLine, PulseLink, PulseTabs, useGo, type PulseHandle } from '../components/pulse';
 import { Practice } from './home/Practice';
 import { CardLab } from './home/CardLab';
 import { tap } from './home/hooks';
 
-const BOOT_KEY = 'nabdah:boot';
+const CODE_LENGTH = 4;
+const GO_DELAY_MS = 260;
 
-function remember() {
-  try {
-    sessionStorage.setItem(BOOT_KEY, '1');
-    return true;
-  } catch {
-    return false;
-  }
-}
+type Channel = 'join' | 'try' | 'cards';
 
-function Boot() {
-  const [on, setOn] = useState(() => {
-    if (prefersReducedMotion()) return false;
-    try {
-      return sessionStorage.getItem(BOOT_KEY) === null;
-    } catch {
-      return false;
-    }
-  });
+const CHANNELS = [
+  { id: 'join', label: 'ادخل', icon: <UsersIcon size={20} /> },
+  { id: 'try', label: 'جرّب', icon: <PlayIcon size={20} /> },
+  { id: 'cards', label: 'البطاقات', icon: <CardsIcon size={20} /> },
+] satisfies { id: Channel; label: string; icon: React.ReactNode }[];
+
+const channelOf = (hash: string): Channel =>
+  hash === '#try' ? 'try' : hash === '#cards' ? 'cards' : 'join';
+
+function useChannel() {
+  const [channel, setChannel] = useState(() => channelOf(location.hash));
 
   useEffect(() => {
-    if (!on) return;
-    remember();
-    const id = window.setTimeout(() => setOn(false), 1600);
+    const sync = () => setChannel(channelOf(location.hash));
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, []);
+
+  const tune = (next: Channel) => {
+    if (next === channel) return;
+    const url = next === 'join' ? '/' : `/#${next}`;
+    if (channel === 'join') history.pushState(history.state, '', url);
+    else history.replaceState(history.state, '', url);
+    setChannel(next);
+  };
+
+  return [channel, tune] as const;
+}
+
+function Join() {
+  const go = useGo();
+  const line = useRef<PulseHandle>(null);
+  const name = useRef<HTMLHeadingElement>(null);
+  const [code, setCode] = useState('');
+  const ready = code.length === CODE_LENGTH;
+
+  useEffect(() => {
+    if (!ready) return;
+    const id = window.setTimeout(() => go(`/play?code=${code}`), GO_DELAY_MS);
     return () => window.clearTimeout(id);
-  }, [on]);
+  }, [ready, code, go]);
 
-  if (!on) return null;
+  const type = (raw: string) => {
+    const next = raw
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, CODE_LENGTH);
+    if (next.length > code.length) {
+      line.current?.kick(next.length === CODE_LENGTH ? 1.45 : 1.15);
+      tap();
+    }
+    setCode(next);
+  };
 
   return (
-    <div className="boot" aria-hidden="true">
-      <span className="boot-trace" />
-      <Wordmark className="boot-mark text-5xl" />
-    </div>
-  );
-}
+    <div className="join">
+      <div className="join-monitor" onPointerDown={() => line.current?.kick(1.3)}>
+        <PulseLine
+          ref={line}
+          marker={name}
+          every={ready ? 0.7 : 1.7}
+          base={0.68}
+          amp={0.74}
+          pen={4}
+          className="join-line"
+        />
+        <h1 ref={name} className="join-name">
+          <span className="word-txt">نبضة</span>
+        </h1>
+      </div>
 
-function Head({ n, title, children }: { n: string; title: string; children?: ReactNode }) {
-  return (
-    <div className="home-head">
-      <span className="home-n tnum">{n}</span>
-      <h2 className="home-title">{title}</h2>
-      {children}
-    </div>
-  );
-}
+      <p className="join-title">
+        ثلاثون ثانية… <span className="whitespace-nowrap">والنبض بين يديك</span>
+      </p>
 
-const HALL = [
-  { n: '١', to: '/admin', title: 'أنشئ غرفة', Icon: SlidersIcon, art: 'make' },
-  { n: '٢', to: '/display', title: 'اعرضها على الشاشة', Icon: ScreenIcon, art: 'show' },
-  { n: '٣', to: '/play', title: 'الفرق تدخل بالرمز', Icon: UsersIcon, art: 'join' },
-] as const;
-
-function HallArt({ kind }: { kind: (typeof HALL)[number]['art'] }) {
-  if (kind === 'make') {
-    return (
-      <div className="hall-art">
-        {[72, 46, 88].map((w, i) => (
-          <span key={i} className="hall-slider">
-            <span style={{ width: `${w}%` }} />
+      <div className="join-doors">
+        <label className="join-code">
+          <span className="join-label">رمز الغرفة</span>
+          <span className="join-cells" dir="ltr">
+            {Array.from({ length: CODE_LENGTH }, (_, i) => (
+              <span
+                key={i}
+                className={`join-cell tnum ${code[i] ? 'is-on' : ''} ${i === code.length ? 'is-next' : ''}`}
+                aria-hidden="true"
+              >
+                {code[i] ?? ''}
+              </span>
+            ))}
+            <input
+              value={code}
+              onChange={(event) => type(event.target.value)}
+              aria-label="رمز الغرفة"
+              inputMode="text"
+              autoCapitalize="characters"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              className="join-input"
+            />
           </span>
-        ))}
-      </div>
-    );
-  }
-  if (kind === 'show') {
-    return (
-      <div className="hall-art hall-screen">
-        <span className="hall-code tnum" dir="ltr">
-          NB7Q
-        </span>
-      </div>
-    );
-  }
-  return (
-    <div className="hall-art hall-phone">
-      <Lane timeMs={21000} size="sm" className="h-8 w-full" />
-      <div className="grid grid-cols-2 gap-1">
-        {[1, 2, 3, 4].map((i) => (
-          <span
-            key={i}
-            className="hall-opt"
-            style={{ '--opt': `var(--color-opt-${i})` } as CSSProperties}
-          />
-        ))}
+        </label>
+        <PulseLink to="/admin" className="tap join-make" onClick={tap}>
+          <SlidersIcon size={20} />
+          أنشئ غرفة
+        </PulseLink>
       </div>
     </div>
   );
@@ -100,102 +123,38 @@ function HallArt({ kind }: { kind: (typeof HALL)[number]['art'] }) {
 
 export default function Home() {
   useTheme('dark');
+  const [channel, tune] = useChannel();
+  const first = useRef(channel);
+  const [tuned, setTuned] = useState(false);
+
+  useEffect(() => {
+    if (channel !== first.current) setTuned(true);
+  }, [channel]);
 
   return (
-    <div className="flex min-h-full flex-col">
-      <Boot />
-
-      <header className="home-bar">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-2 px-4 sm:px-10">
-          <a href="#top" aria-label="نبضة" className="me-auto inline-flex min-h-11 items-center">
-            <Wordmark className="text-2xl" />
-          </a>
-          <nav className="hidden items-center gap-1 md:flex">
-            <a href="#try" className="home-link">
-              جرّب
-            </a>
-            <a href="#cards" className="home-link">
-              البطاقات
-            </a>
-            <a href="#hall" className="home-link">
-              القاعة
-            </a>
-          </nav>
-        </div>
-      </header>
-
-      <main id="top" className="w-full flex-1 px-4 sm:px-10">
-        <section className="home-hero mx-auto max-w-6xl">
-          <div className="hero-rail relative flex h-28 items-center justify-center sm:h-44">
-            <span
-              className="lane-run lane-drift opacity-90"
-              style={
-                {
-                  '--state': 'var(--color-signal)',
-                  '--tile': '300px',
-                  '--amp': '110px',
-                  '--drift': '3.6s',
-                  '--trace': "url('/trace.svg')",
-                } as CSSProperties
-              }
-            />
-            <Wordmark className="word-beat relative z-10 text-6xl sm:text-8xl" />
-          </div>
-
-          <h1 className="hero-line">
-            ثلاثون ثانية… <br className="sm:hidden" />
-            والنبض بين يديك
-          </h1>
-
-          {/*
-           * بابان لا أربعة: من جاء ليلعب ينضمّ، ومن جاء ليدير يُنشئ. والانضمامُ
-           * أوّلُهما وأبرزُهما، فأكثرُ الداخلين لاعبون. وشاشةُ العرض رابطُها في
-           * لوحة المنظّم، فلا تُزاحم هنا.
-           */}
-          <div className="doors">
-            <Link to="/play" className="tap door door-make" onClick={tap}>
-              <UsersIcon size={22} />
-              انضمّ إلى غرفة
-            </Link>
-            <Link to="/admin" className="tap door door-show" onClick={tap}>
-              <SlidersIcon size={22} />
-              أنشئ غرفة
-            </Link>
-          </div>
-        </section>
-
-        <section id="try" className="home-sec mx-auto max-w-6xl">
-          <Head n="٠١" title="جرّب جولة" />
-          <Practice startKey={0} />
-        </section>
-
-        <section id="cards" className="home-sec mx-auto max-w-6xl">
-          <Head n="٠٢" title="مختبر البطاقات" />
-          <CardLab />
-        </section>
-
-        <section id="hall" className="home-sec mx-auto max-w-6xl">
-          <Head n="٠٣" title="القاعة" />
-          <div className="grid gap-3 md:grid-cols-3">
-            {HALL.map(({ n, to, title, Icon, art }) => (
-              <Link key={to} to={to} className="tap hall" onClick={tap}>
-                <HallArt kind={art} />
-                <div className="flex items-center gap-3">
-                  <span className="hall-n tnum">{n}</span>
-                  <b className="flex-1 text-lg font-black">{title}</b>
-                  <Icon size={20} className="text-muted" />
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
+    <div className="home">
+      <main key={channel} className={`home-stage is-${channel} ${tuned ? 'is-tuned' : ''}`}>
+        {channel === 'join' && <Join />}
+        {channel === 'try' && <Practice startKey={1} />}
+        {channel === 'cards' && <CardLab />}
       </main>
+      <span
+        key={`head-${channel}`}
+        className={tuned ? 'home-sweep' : 'hidden'}
+        aria-hidden="true"
+      />
 
-      <footer className="mx-auto flex h-14 w-full max-w-6xl shrink-0 items-center justify-between border-t border-line px-4 sm:px-10">
-        <Credit />
-        <span className="tnum text-xs font-medium text-faint">
-          نبضة · {new Date().getFullYear()}
-        </span>
+      <footer className="home-foot">
+        <PulseTabs
+          label="أقسام الصفحة"
+          value={channel}
+          tabs={CHANNELS}
+          onPick={(next) => {
+            tap();
+            tune(next);
+          }}
+        />
+        <Credit className="justify-center" />
       </footer>
     </div>
   );

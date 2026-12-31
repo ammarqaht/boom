@@ -181,7 +181,11 @@ export function Button({
     danger:
       'text-danger shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-danger)_45%,transparent)] hover:bg-danger-2',
   }[variant];
-  const box = { lg: 'px-6 py-3 text-lg', md: 'px-4 py-2.5', sm: 'px-3 py-1.5 text-[13px]' }[size];
+  const box = {
+    lg: 'min-h-13 px-4 text-lg whitespace-nowrap',
+    md: 'px-4 py-2.5',
+    sm: 'px-3 py-1.5 text-[13px]',
+  }[size];
   return (
     <button
       {...props}
@@ -195,7 +199,7 @@ export function Button({
  * size-8 يأتي من الخارج يسقط بترتيب المصدر لا بترتيب السلسلة — فكان
  * النداء يطلب ٣٢ ويأخذ ٣٦ صامتاً.
  */
-const ICON_SIZE = { 8: 'size-8', 9: 'size-9' } as const;
+const ICON_SIZE = { 8: 'size-8', 9: 'size-9', 11: 'size-11', bar: 'size-11 sm:size-9' } as const;
 
 export function IconButton({
   children,
@@ -205,7 +209,7 @@ export function IconButton({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   danger?: boolean;
-  size?: 8 | 9;
+  size?: 8 | 9 | 11 | 'bar';
 }) {
   return (
     <button
@@ -693,6 +697,7 @@ export function MuteButton() {
   const label = muted ? 'تشغيل الصوت' : 'كتم الصوت';
   return (
     <IconButton
+      size="bar"
       title={label}
       aria-label={label}
       danger={muted}
@@ -726,7 +731,7 @@ export interface MenuAction {
  * اختلف يُقرأ أحدُهما أهمَّ من الآخر بغير قصد. فالمقاسُ هنا ثابتٌ يتشاركه
  * «خيارات» و«إنهاء» ومن بعدهما.
  */
-export const CHIP_BTN = 'h-9 shrink-0 gap-1.5 px-2.5 sm:gap-2 sm:px-3.5';
+export const CHIP_BTN = 'h-11 min-w-11 shrink-0 gap-1.5 px-3 sm:h-9 sm:gap-2 sm:px-3.5';
 
 export function Menu({ actions }: { actions: MenuAction[] }) {
   const [open, setOpen] = useState(false);
@@ -794,7 +799,7 @@ export function Menu({ actions }: { actions: MenuAction[] }) {
                   setOpen(false);
                   action.onClick();
                 }}
-                className="flex w-full items-center gap-2.5 rounded-chip px-2.5 py-2 text-right text-[13.5px] font-bold text-ink-2 transition hover:bg-surface-2"
+                className="flex min-h-11 w-full items-center gap-2.5 rounded-chip px-2.5 py-2 text-right text-[13.5px] sm:min-h-0 font-bold text-ink-2 transition hover:bg-surface-2"
               >
                 {action.icon && <span className="shrink-0 text-muted">{action.icon}</span>}
                 <span className="min-w-0 flex-1 truncate">{action.label}</span>
@@ -832,7 +837,7 @@ export function ConfirmButton({
   onConfirm: () => void;
   className?: string;
   /** danger: صفٌّ في قائمة. action: زرٌّ أساسيّ. ghost: زرٌّ ثانويّ كبير. chip: قرصُ ترويسة. icon: رمزٌ وحده */
-  tone?: 'danger' | 'action' | 'ghost' | 'chip' | 'icon';
+  tone?: 'danger' | 'action' | 'ghost' | 'chip' | 'icon' | 'remove';
   /** رمزٌ مكان النصّ — لبطاقةٍ ضيّقة لا تحتمل جملة. واللفظُ يبقى في title */
   glyph?: ReactNode;
   /** بلا فاصلٍ علويّ ولا هامش — حين لا يكون آخرَ صفٍّ في قائمة */
@@ -857,12 +862,14 @@ export function ConfirmButton({
     tone === 'icon'
       ? 'relative flex size-9 shrink-0 items-center justify-center rounded-chip transition select-none'
       : tone === 'action'
-        ? 'relative flex w-full items-center justify-center gap-2.5 rounded-chip px-4 py-3 text-center text-[15px] leading-snug font-black transition select-none'
+        ? 'relative flex w-full items-center justify-center min-h-13 gap-2.5 rounded-chip px-4 text-center text-lg font-black transition select-none'
         : tone === 'ghost'
-          ? 'relative flex h-12 w-full items-center justify-center gap-2 rounded-chip px-4 text-center text-[15px] font-black transition select-none'
-          : tone === 'chip'
-            ? 'relative flex h-10 shrink-0 items-center gap-2 rounded-chip px-3.5 text-[13.5px] font-bold whitespace-nowrap transition select-none'
-            : 'relative flex w-full items-center gap-2.5 rounded-chip px-2.5 py-2 text-right text-[13.5px] leading-snug font-black transition select-none';
+          ? 'relative flex min-h-13 w-full items-center justify-center gap-2 rounded-chip px-4 text-center text-lg whitespace-nowrap font-black transition select-none'
+          : tone === 'remove'
+            ? 'relative flex h-11 w-full items-center justify-center rounded-chip text-[15px] font-black whitespace-nowrap transition select-none'
+            : tone === 'chip'
+              ? 'relative flex h-10 shrink-0 items-center gap-2 rounded-chip px-3.5 text-[13.5px] font-bold whitespace-nowrap transition select-none'
+              : 'relative flex w-full items-center gap-2.5 rounded-chip px-2.5 py-2 text-right text-[13.5px] leading-snug font-black transition select-none';
 
   /* المتأهّبُ أحمرُ مصمت في كل الأحوال: لونُ «انتبه، الضغطةُ القادمة تُنفّذ» */
   const look = armed
@@ -873,7 +880,7 @@ export function ConfirmButton({
         ? 'bg-action text-on-action hover:brightness-110'
         : tone === 'ghost'
           ? 'text-ink shadow-[inset_0_0_0_1px_var(--color-line-2)] hover:bg-surface-2'
-          : tone === 'chip'
+          : tone === 'chip' || tone === 'remove'
             ? 'text-danger shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-danger)_30%,transparent)] hover:bg-danger-2'
             : 'text-danger hover:bg-danger-2';
 
@@ -1106,7 +1113,7 @@ export function MiniAction({ children, onClick }: { children: ReactNode; onClick
     <button
       type="button"
       onClick={onClick}
-      className="rounded-chip px-2.5 py-1 text-xs font-black text-signal transition hover:bg-signal-2"
+      className="min-h-11 rounded-chip px-3 text-sm font-black text-signal transition hover:bg-signal-2"
     >
       {children}
     </button>
