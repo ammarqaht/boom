@@ -5,7 +5,7 @@ import {
   DuelIcon,
   MirrorIcon,
   ReviveIcon,
-  ShieldIcon,
+  PardonIcon,
   SnowflakeIcon,
   StealIcon,
   TimePlusIcon,
@@ -30,7 +30,7 @@ export const CARD_LOOK: Record<CardId, CardLook> = {
     tone: 'safe',
   },
   shield: {
-    Icon: ShieldIcon,
+    Icon: PardonIcon,
     effect: 'أول ٣ إجابات خاطئة لا يُخصم عليها وقت',
     ink: 'text-signal',
     color: 'var(--color-signal)',
@@ -118,10 +118,10 @@ export function effectText(fx: Effect): { short: string; long: string } {
     case 'shield':
       return {
         short: `×${fx.n}`,
-        long: `درعٌ يقي ${countOf(fx.n ?? 0, { one: 'خطأً واحداً', two: 'خطأين', few: 'أخطاء', many: 'خطأً' })}`,
+        long: `سماح: بقي ${countOf(fx.n ?? 0, { one: 'خطأٌ واحد', two: 'خطآن', few: 'أخطاء', many: 'خطأً' })}`,
       };
     case 'revive':
-      return { short: 'جاهز', long: 'صاعق القلب جاهز' };
+      return { short: 'جاهز', long: 'الإنعاش جاهز' };
     case 'mirror':
       return { short: 'مرآة', long: 'مرآةٌ تردّ الهجوم' };
     case 'steal':

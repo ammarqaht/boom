@@ -29,9 +29,11 @@ const GLYPH: Record<CardId, ReactNode> = {
   ),
   shield: (
     <>
-      <path className="g-rest" d="M300 36H84M28 36H-200" />
-      <path className="g-fill" d="M56 5 83 14v21c0 17-12 27-27 33C41 62 29 52 29 35V14z" />
-      <path d="M75 36H66l-5-13-8 26-5-13H37" />
+      <path className="g-fill" d="M91 36a35 35 0 0 0-70 0z" />
+      <path d="M300 36H91a35 35 0 0 0-70 0H-200M46 11l20 20M66 11 46 31" />
+      <circle className="g-half" cx="37" cy="53" r="4.5" />
+      <circle className="g-half" cx="56" cy="53" r="4.5" />
+      <circle className="g-half" cx="75" cy="53" r="4.5" />
     </>
   ),
   revive: (

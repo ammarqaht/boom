@@ -846,6 +846,7 @@ function describe(event: CardEvent) {
   if (event.kind === 'blocked') {
     return `مرآتا ${event.by} و${event.on} تقابلتا فضاع ${VERB[event.card]}`;
   }
+  if (event.kind === 'parried') return `مرآة ${event.on} صدّت ${VERB[event.card]} ${event.by}`;
   if (event.kind === 'reflected') return `مرآة ${event.on} ردّت ${VERB[event.card]} ${event.by}`;
   if (event.card === 'freeze') return `${event.by} جمّد ${event.on}`;
   return `${event.by} سرق ${event.secs ?? ''} ث من ${event.on}`;
@@ -877,7 +878,7 @@ function denseLayout(count: number) {
 }
 
 /**
- * ومضةُ صاعق القلب على صفّ من عاد نبضه: القاعة ترى العدّاد يقفز من
+ * ومضةُ الإنعاش على صفّ من عاد نبضه: القاعة ترى العدّاد يقفز من
  * الصفر إلى عشرين فتعرف ما حدث.
  */
 function RevivedFlash({ at, className = '' }: { at?: number | null; className?: string }) {

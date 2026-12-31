@@ -89,7 +89,7 @@ type ResultPayload = {
   questionId: string;
   answer: number;
   shielded?: boolean;
-  /* وكم بقي من الدرع بعد أن صدّ خطأً */
+  /* وكم بقي من السماح بعد أن غطّى خطأً */
   streaked?: boolean;
   shieldLeft?: number;
 };
@@ -252,12 +252,12 @@ export default function Play() {
   }: ResultPayload) => {
     if (shielded) {
       const look = CARD_LOOK.shield;
-      toast('الدرع حفظ وقتك', {
+      toast('السماح حفظ وقتك', {
         tone: look.tone,
         icon: <look.Icon size={19} />,
         note: shieldLeft
           ? `بقي له ${countOf(shieldLeft, { one: 'خطأٌ واحد', two: 'خطآن', few: 'أخطاء', many: 'خطأً' })}`
-          : 'انكسر الدرع',
+          : 'انتهى السماح',
       });
     }
     setFlash({ key: Date.now(), correct: isCorrect });
@@ -374,7 +374,7 @@ export default function Play() {
       return;
     }
     for (const notice of notices.slice(heard.current.count)) {
-      const look = notice.includes('صاعق') ? CARD_LOOK.revive : CARD_LOOK.mirror;
+      const look = notice.includes('الإنعاش') ? CARD_LOOK.revive : CARD_LOOK.mirror;
       toast(notice, { tone: look.tone, icon: <look.Icon size={19} /> });
     }
     heard.current.count = notices.length;
@@ -603,7 +603,7 @@ function TopBar({
 }
 
 const OWN_CARDS = new Set<CardId>(['time', 'shield', 'revive', 'mirror']);
-const OWN_NOTICE = /^(وقتك الإضافي|درعك|صاعق القلب|المضاعفة)/;
+const OWN_NOTICE = /^(وقتك الإضافي|السماح|الإنعاش|المضاعفة)/;
 
 function TeamScreen({
   state,
@@ -936,7 +936,7 @@ function StreakMeter({ streak }: { streak: number }) {
 }
 
 /**
- * صاعقُ القلب حين يعمل: وميضٌ أحمر وقلبٌ ينبض وسط الشاشة لحظةً، فيعرف
+ * الإنعاشُ حين يعمل: وميضٌ أحمر وقلبٌ ينبض وسط الشاشة لحظةً، فيعرف
  * اللاعب أن نبضه عاد ولم تنتهِ جولته. ويُرسم مرّةً لكل صعقة (at).
  */
 function RevivePulse({ at }: { at: number | null }) {

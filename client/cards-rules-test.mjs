@@ -44,26 +44,58 @@ const base = (room) => room.settings.startSeconds * 1000;
 
 {
   const { room, teams: [a, b, c] } = setup();
+  const held = (t, id) => room.teamState(t.id).shop.rivals.find((r) => r.id === id).struck;
+  check('قبل الهجوم لا أحد محجوز', !held(b, c.id));
   room.buyCard(a.id, 'freeze', c.id);
-  room.buyCard(b.id, 'freeze', c.id);
+  const sparks = b.sparks;
+  check('ضربةٌ واحدة على اللاعب: لا تجميدَ ثانٍ', !room.buyCard(b.id, 'freeze', c.id).ok);
+  check('ولا سرقةَ فوق التجميد', !room.buyCard(b.id, 'steal', c.id).ok);
+  check('ولا من المهاجم نفسه ببطاقةٍ أخرى', !room.buyCard(a.id, 'steal', c.id).ok);
+  check('والمرفوضُ لا يخسر شراراته', b.sparks === sparks && b.pendingBuys.length === 0);
+  check('والمتجر يعلّمه محجوزاً', held(b, c.id) === true);
+  check('وغيرُه يُهاجَم', room.buyCard(b.id, 'steal', a.id).ok);
+  c.score = a.score + 5;
+  check('والمبارزة لا يمنعها الحجز', room.buyCard(a.id, 'duel', c.id).ok);
+  room.refundCard(a.id, 'freeze');
+  check('والنقضُ يفكّ الحجز', !held(b, c.id) && room.buyCard(b.id, 'freeze', c.id).ok);
   begin(room);
-  check('تجميدان على لاعب: ستّ عشرة ثانية', c.lockedMs === 16000);
-  check('واسمُ المجمِّدَين معاً', c.frozenBy === 'أ وب');
-  check('وإشعارٌ واحدٌ يسمّيهما', c.notices.includes('جمّدك أ وب'));
-  check('والمهاجمُ يُخبَر', a.notices.includes('جمّدتَ ج'));
+  check('تجميدٌ واحد: ثماني ثوانٍ', c.lockedMs === 8000 && c.frozenBy === 'ب');
+  check('والمجمَّدُ يعرف من جمّده', c.notices.includes('جمّدك ب'));
+  check('والمهاجمُ يُخبَر', b.notices.includes('جمّدتَ ج'));
   dropRoom(room.code);
 }
 
 {
   const { room, teams: [a, b] } = setup(['أ', 'ب']);
   room.buyCard(a.id, 'freeze', b.id);
-  room.buyCard(a.id, 'steal', b.id);
   room.buyCard(b.id, 'mirror');
   begin(room);
   check('المرآة تردّ التجميد على صاحبه', a.lockedMs === 8000 && b.lockedMs === 0);
-  check('وتردّ السرقة', b.timeMs === base(room) + 8000 && a.timeMs === base(room) - 8000);
   check('والمجمَّدُ بالمرآة يعرف من ردّها', a.frozenBy === 'ب');
+  dropRoom(room.code);
+}
+
+{
+  const { room, teams: [a, b] } = setup(['أ', 'ب']);
+  room.buyCard(a.id, 'steal', b.id);
+  room.buyCard(b.id, 'mirror');
+  begin(room);
+  check('وتردّ السرقة', b.timeMs === base(room) + 8000 && a.timeMs === base(room) - 8000);
   check('والسرقةُ المردودة تُقال بصيغتها', a.notices.some((n) => n.includes('ردّت سرقتك')));
+  dropRoom(room.code);
+}
+
+{
+  const { room, teams: [a, b, c, d] } = setup(['أ', 'ب', 'ج', 'د']);
+  room.buyCard(a.id, 'freeze', b.id);
+  room.buyCard(a.id, 'steal', c.id);
+  room.buyCard(b.id, 'mirror');
+  room.buyCard(c.id, 'mirror');
+  room.buyCard(d.id, 'steal', a.id);
+  begin(room);
+  check('المردودُ على من هوجم يضيع: سرقةُ د وحدها', a.lockedMs === 0 && a.timeMs === base(room) - 8000);
+  check('وصاحبا المرآتين سالمان', b.lockedMs === 0 && c.timeMs === base(room));
+  check('والقاعة تُخبَر بالصدّ', room.cardEvents.filter((e) => e.kind === 'parried').length === 2);
   dropRoom(room.code);
 }
 
@@ -94,10 +126,9 @@ const base = (room) => room.settings.startSeconds * 1000;
   const { room, teams: [a, b, c] } = setup();
   room.settings.startSeconds = 12;
   room.buyCard(a.id, 'steal', c.id);
-  room.buyCard(b.id, 'steal', c.id);
   begin(room);
   check('السرقة لا تُنزل أحداً تحت عشر ثوانٍ', c.timeMs === 10000);
-  check('والثانيةُ تجد ما لا يُسرق', a.timeMs + b.timeMs === 12000 * 2 + 2000);
+  check('والسارقُ يأخذ ما وُجد', a.timeMs === 12000 + 2000 && b.timeMs === 12000);
   dropRoom(room.code);
 }
 
@@ -107,7 +138,7 @@ const base = (room) => room.settings.startSeconds * 1000;
   begin(room);
   const t0 = a.timeMs;
   for (let i = 0; i < 3; i++) room.answer(a.id, a.current.id, (a.current.answer + 1) % 4);
-  check('الدرع: ثلاثة أخطاء بلا خصم', a.timeMs === t0 && a.shieldLeft === 0);
+  check('السماح: ثلاثة أخطاء بلا خصم', a.timeMs === t0 && a.shieldLeft === 0);
   room.answer(a.id, a.current.id, (a.current.answer + 1) % 4);
   check('والرابعُ يُخصم', a.timeMs === t0 - room.settings.wrongPenalty * 1000);
   dropRoom(room.code);
@@ -120,7 +151,7 @@ const base = (room) => room.settings.startSeconds * 1000;
   b.timeMs = 60000;
   a.timeMs = 100;
   room.tick(now + 500);
-  check('صاعق القلب: يعود النبض بعشرين ثانية', a.timeMs === 20000 && !a.flatlined);
+  check('الإنعاش: يعود النبض بعشرين ثانية', a.timeMs === 20000 && !a.flatlined);
   check('والجولة لا تنتهي', room.status === 'running');
   a.timeMs = 100;
   room.tick(now + 1000);
@@ -136,7 +167,7 @@ const base = (room) => room.settings.startSeconds * 1000;
   b.timeMs = 60000;
   a.timeMs = 1000;
   room.answer(a.id, a.current.id, (a.current.answer + 1) % 4);
-  check('وإجابةٌ خاطئة تُصفّر العدّاد يُنقذها الصاعق', a.timeMs === 20000 && room.status === 'running');
+  check('وإجابةٌ خاطئة تُصفّر العدّاد يُنقذها الإنعاش', a.timeMs === 20000 && room.status === 'running');
   dropRoom(room.code);
 }
 

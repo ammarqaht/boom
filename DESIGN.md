@@ -250,6 +250,7 @@ Total distinct inconsistency items: 11 (items 1 to 3 and 5 contain multiple loca
 
 ## Change log
 
+- 2026-12-31 (ninth update): one attack per player per round (freeze or steal); a taken name reads «محجوز» in both sheets and in the duel sheet. درع is now سماح (a mistake under a dome, three allowances) and صاعق القلب is now إنعاش.
 - 2026-12-31 (eighth update): smaller cards in the lobby strip and tighter guide cards, so the page fits one phone screen.
 - 2026-12-31 (seventh update): the lobby is the owner's original page again (guide cards for points, sparks, cards, end of the round), drawn in the language of the new cards. Room name and state on top, player names removed.
 - 2026-12-31 (sixth update): the lobby is still, its loops and lanes are gone, and the eight cards are back as a swipe strip.

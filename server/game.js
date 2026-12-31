@@ -35,7 +35,6 @@ const LATE_ANSWER_MS = 1000;
 const OFFLINE_AFTER_MS = 3000;
 const TIME_CARD_MS = 15000;
 const DOUBLE_FACTOR = 2;
-const FREEZE_CAP_MS = 16000;
 const STEAL_MS = 8000;
 const STEAL_FLOOR_MS = 10000;
 const SHIELD_HITS = 3;
@@ -68,23 +67,23 @@ const STREAK_SPARKS = 2;
  * منها أغلى قليلاً، فلا يغرق المتجر ولا يُحرم منه أحد.
  *
  * والبطاقات ثمانٍ لكلٍّ منها أثرٌ لا يشاركها فيه غيرها:
- *   دعم:  وقت إضافي (+١٥ ث) · صاعق القلب (يعود النبض بعشرين ثانية) ·
+ *   دعم:  وقت إضافي (+١٥ ث) · إنعاش (يعود النبض بعشرين ثانية) ·
  *         مضاعفة (×٢ إن نجوت، وتسقط وحدها إن سكنت)
  *   هجوم: تجميد (قفل ثماني ثوانٍ) · سرقة نبض (ثماني ثوانٍ إليك) ·
  *         مبارزة (تتحدّى من فوقك، فإن أصبت أكثر سرقت منه سبع نقاط)
- *   دفاع: درع (ثلاثة أخطاء بلا خصم) · مرآة (تردّ كل تجميدٍ وسرقة)
+ *   دفاع: سماح (ثلاثة أخطاء بلا خصم) · مرآة (تردّ كل تجميدٍ وسرقة)
  *
  * دُمجت الهدنة في الوقت الإضافي (كان أثرهما في النقاط واحداً)، والحصن في
  * المرآة، وأُسقط التعتيم: لاعبٌ سريعٌ لا ينظر إلى عدّاده أصلاً.
  */
 export const CARDS = {
   time: { price: 4, name: 'وقت إضافي', limit: 5, stack: true },
-  revive: { price: 5, name: 'صاعق القلب', limit: 2 },
+  revive: { price: 5, name: 'إنعاش', limit: 2 },
   double: { price: 7, name: 'مضاعفة', limit: 3 },
   freeze: { price: 5, name: 'تجميد', limit: 4, target: true },
   steal: { price: 5, name: 'سرقة نبض', limit: 3, target: true },
   duel: { price: 7, name: 'مبارزة', limit: 3, target: true, upward: true },
-  shield: { price: 3, name: 'درع', limit: 4 },
+  shield: { price: 3, name: 'سماح', limit: 4 },
   mirror: { price: 5, name: 'مرآة', limit: 3 },
 };
 
@@ -677,7 +676,7 @@ export class Room {
       isCorrect,
     });
     let shielded = false;
-    /* السلسلة: كل ثالثةٍ متتالية شرارة — والدرعُ يقي الوقتَ لا السلسلة */
+    /* السلسلة: كل ثالثةٍ متتالية شرارة — والسماحُ يقي الوقتَ لا السلسلة */
     let streaked = false;
     if (isCorrect) {
       team.correct++;
@@ -1112,6 +1111,13 @@ export class Room {
       if (cardId === 'duel' && this.duelOn(target.id, team.id)) {
         return { ok: false, error: `${target.name} تحدّاه غيرك لهذه الجولة` };
       }
+      if (ATTACK_VERB[cardId] && this.struck(target.id)) {
+        const mine = team.pendingBuys.some((buy) => ATTACK_VERB[buy.card] && buy.targetId === target.id);
+        return {
+          ok: false,
+          error: mine ? `اخترتَ ${target.name} لهذه الجولة` : `سبقك غيرك إلى ${target.name}`,
+        };
+      }
       if (team.pendingBuys.some((buy) => buy.card === cardId && buy.targetId === targetId)) {
         return { ok: false, error: `اخترتَ ${target.name} لهذه البطاقة` };
       }
@@ -1145,6 +1151,13 @@ export class Room {
     return false;
   }
 
+  struck(targetId) {
+    for (const team of this.teams.values()) {
+      if (team.pendingBuys.some((buy) => ATTACK_VERB[buy.card] && buy.targetId === targetId)) return true;
+    }
+    return false;
+  }
+
   /** ما بقي من وقت الشراء — صفرٌ خارج الاستراحة أو بعد انقضائها */
   breakRemaining(now = Date.now()) {
     if (this.status !== 'ended' || !this.breakEndsAt) return 0;
@@ -1165,9 +1178,9 @@ export class Room {
         team.notices.push(`وقتك الإضافي: +${toArabic(extra / 1000)} ث`);
       }
       team.shieldLeft = mine(team, 'shield') ? SHIELD_HITS : 0;
-      if (team.shieldLeft) team.notices.push(`درعك يقيك ${toArabic(SHIELD_HITS)} أخطاء`);
+      if (team.shieldLeft) team.notices.push(`السماح جاهز: أول ${toArabic(SHIELD_HITS)} أخطاء لا تُنقص وقتك`);
       team.reviveLeft = mine(team, 'revive') ? 1 : 0;
-      if (team.reviveLeft) team.notices.push('صاعق القلب جاهز إن توقّف نبضك');
+      if (team.reviveLeft) team.notices.push('الإنعاش جاهز إن توقّف نبضك');
       team.pendingMultiplier = mine(team, 'double') ? DOUBLE_FACTOR : 1;
       if (team.pendingMultiplier > 1) team.notices.push('المضاعفة فعّالة: اصمد تتضاعف نقاطك');
       team.mirror = mine(team, 'mirror') > 0;
@@ -1175,7 +1188,7 @@ export class Room {
     }
 
     const events = [];
-    const freezers = new Map();
+    const struck = new Set();
 
     /* المبارزة لا تُردّ بمرآة: هي تحدٍّ يلعبه الاثنان، لا ضربةٌ تقع على أحدهما */
     for (const buy of buys) {
@@ -1191,8 +1204,10 @@ export class Room {
       events.push({ kind: 'duel', card: 'duel', by: challenger.name, on: rival.name });
     }
 
-    for (const buy of buys) {
-      if (!ATTACK_VERB[buy.card]) continue;
+    const attacks = buys.filter((buy) => ATTACK_VERB[buy.card]);
+    const mirrored = (buy) => (this.teams.get(buy.targetId)?.mirror ? 1 : 0);
+    attacks.sort((x, y) => mirrored(x) - mirrored(y));
+    for (const buy of attacks) {
       const attacker = this.teams.get(buy.by);
       const target = this.teams.get(buy.targetId);
       if (!attacker || !target) continue;
@@ -1208,6 +1223,12 @@ export class Room {
           events.push({ kind: 'blocked', card: buy.card, by: attacker.name, on: target.name });
           continue;
         }
+        if (struck.has(attacker.id)) {
+          target.notices.push(`مرآتك صدّت ${verb} ${attacker.name}`);
+          attacker.notices.push(`مرآةُ ${target.name} صدّت ${own(verb, 'ك')}`);
+          events.push({ kind: 'parried', card: buy.card, by: attacker.name, on: target.name });
+          continue;
+        }
         target.notices.push(`مرآتك ردّت ${verb} ${attacker.name} عليه`);
         attacker.notices.push(`مرآةُ ${target.name} ردّت ${own(verb, 'ك')} عليك`);
         events.push({ kind: 'reflected', card: buy.card, by: attacker.name, on: target.name });
@@ -1215,12 +1236,13 @@ export class Room {
         victim = attacker;
       }
 
+      if (struck.has(victim.id)) continue;
+      struck.add(victim.id);
+
       if (buy.card === 'freeze') {
-        victim.lockedMs = Math.min(FREEZE_CAP_MS, victim.lockedMs + FREEZE_MS);
-        const names = freezers.get(victim.id) ?? [];
-        if (!names.includes(source.name)) names.push(source.name);
-        freezers.set(victim.id, names);
-        victim.frozenBy = names.join(' و');
+        victim.lockedMs = FREEZE_MS;
+        victim.frozenBy = source.name;
+        victim.notices.push(`جمّدك ${source.name}`);
         if (source === attacker) attacker.notices.push(`جمّدتَ ${victim.name}`);
         events.push({ kind: 'hit', card: 'freeze', by: source.name, on: victim.name });
       } else if (buy.card === 'steal') {
@@ -1240,10 +1262,6 @@ export class Room {
       }
     }
     this.cardEvents = events;
-    for (const [teamId, names] of freezers) {
-      const victim = this.teams.get(teamId);
-      if (victim) victim.notices.push(`جمّدك ${names.join(' و')}`);
-    }
   }
 
   revive(team, now = Date.now()) {
@@ -1252,7 +1270,7 @@ export class Room {
     team.timeMs = REVIVE_MS;
     team.dyingAt = null;
     team.revivedAt = now;
-    team.notices.push('صاعق القلب أعاد نبضك');
+    team.notices.push('الإنعاش أعاد نبضك');
     this.changedTeams.add(team.id);
     this.touch();
     return true;
@@ -1526,6 +1544,7 @@ export class Room {
             above: t.score > team.score,
             /* تحدّاه غيرُك لهذه الجولة — فلا يُتحدّى ثانيةً */
             dueled: this.duelOn(t.id, team.id),
+            struck: this.struck(t.id),
           }))
       : [];
     /* closed: الاستراحة قائمة ووقتُ الشراء انقضى — المتجر يُرى ولا يُشترى منه */

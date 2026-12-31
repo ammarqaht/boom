@@ -325,8 +325,8 @@ export const ChevronIcon = (p: IconProps) => (
   <Icon {...p}><path d="M6 9.5l6 6 6-6" /></Icon>
 );
 
-export const ShieldIcon = (p: IconProps) => (
-  <Icon {...p}><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6L12 3Z" /><path d="m9 12 2.2 2.2L15.5 10" /></Icon>
+export const PardonIcon = (p: IconProps) => (
+  <Icon {...p}><circle cx="12" cy="12" r="9" strokeDasharray="3.6 3.47" /><path d="m9 9 6 6M15 9l-6 6" /></Icon>
 );
 
 export const FortIcon = (p: IconProps) => (
@@ -350,7 +350,7 @@ export const DuelIcon = (p: IconProps) => (
   <Icon {...p}><path d="M14.5 17.5 3 6V3h3l11.5 11.5" /><path d="m13 19 6-6M16 16l4 4M19 21l2-2" /><path d="M14.5 6.5 18 3h3v3l-3.5 3.5" /><path d="m5 14 4 4M7 17l-3 3M3 19l2 2" /></Icon>
 );
 
-/* الشرارة: عملةُ الشراء — برقُ صاعق القلب */
+/* الشرارة: عملةُ الشراء — برقُ الإنعاش */
 export const SparkIcon = (p: IconProps) => (
   <Icon {...p}><path d="M13 2 4 13.5h7L10 22l9-11.5h-7L13 2Z" fill="currentColor" strokeWidth={1.4} /></Icon>
 );

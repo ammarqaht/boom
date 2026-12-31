@@ -30,11 +30,11 @@ function begin() {
 const award = (team) => room.result.awards.find((x) => x.teamId === team.id);
 
 check(
-  'ثماني بطاقات: وقت · صاعق · مضاعفة · تجميد · سرقة · مبارزة · درع · مرآة',
+  'ثماني بطاقات: وقت · إنعاش · مضاعفة · تجميد · سرقة · مبارزة · سماح · مرآة',
   Object.keys(CARDS).join() === 'time,revive,double,freeze,steal,duel,shield,mirror',
 );
 check(
-  'الأسعار بالشرارات: وقت 4 · تجميد 5 · مضاعفة 7 · مبارزة 7 · درع 3',
+  'الأسعار بالشرارات: وقت 4 · تجميد 5 · مضاعفة 7 · مبارزة 7 · سماح 3',
   CARDS.time.price === 4 && CARDS.freeze.price === 5 && CARDS.double.price === 7 && CARDS.duel.price === 7 && CARDS.shield.price === 3,
 );
 check('لا شراء في اللوبي', room.buyCard(a.id, 'time').ok === false);

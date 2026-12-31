@@ -84,7 +84,7 @@ export function Shop({ shop }: { shop: ShopData }) {
   const byId = new Map(shop.cards.map((c) => [c.id, c]));
   /* الصفوف على الزمر: دعمٌ ثم هجومٌ ثم دفاع — ثلاثةٌ وثلاثةٌ واثنتان */
   /*
-   * ثلاثةُ صفوف: الوقتُ والصاعقُ والدرع، ثم التجميدُ والسرقةُ والمرآة، ثم
+   * ثلاثةُ صفوف: الوقتُ والإنعاشُ والسماح، ثم التجميدُ والسرقةُ والمرآة، ثم
    * المضاعفةُ والمبارزة ممتدّتين إلى طرف الشاشة — الرهانان الأغليان في
    * صفٍّ وحدهما، بمساحةٍ أعرض تليق بهما.
    */
@@ -343,7 +343,7 @@ function CardSheet({
               list.map((r) => {
                 const already = taken.includes(r.id);
                 /* تحدّاه غيرُك لهذه الجولة: لاعبٌ واحد يُتحدّى مرّةً */
-                const held = card.id === 'duel' && r.dueled && !already;
+                const held = !already && (card.id === 'duel' ? r.dueled : r.struck);
                 return (
                   <button
                     key={r.id}
@@ -358,7 +358,7 @@ function CardSheet({
                     {already ? (
                       <CheckIcon size={15} style={{ color: 'var(--c)' }} />
                     ) : held ? (
-                      <span className="shrink-0 text-[12px] font-bold text-muted">تحدّاه غيرك</span>
+                      <span className="shrink-0 text-[13px] font-bold text-muted">محجوز</span>
                     ) : (
                       <span className="tnum shrink-0 text-sm font-black text-signal">
                         {r.score}

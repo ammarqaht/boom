@@ -56,8 +56,8 @@ export const arabic = (n: number) => n.toLocaleString('ar-EG');
 
 export const CATALOG: { id: CardId; name: string; price: number; limit: number }[] = [
   { id: 'time', name: 'وقت إضافي', price: 4, limit: 5 },
-  { id: 'shield', name: 'درع', price: 3, limit: 4 },
-  { id: 'revive', name: 'صاعق القلب', price: 5, limit: 2 },
+  { id: 'shield', name: 'سماح', price: 3, limit: 4 },
+  { id: 'revive', name: 'إنعاش', price: 5, limit: 2 },
   { id: 'double', name: 'مضاعفة', price: 7, limit: 3 },
   { id: 'freeze', name: 'تجميد', price: 5, limit: 4 },
   { id: 'steal', name: 'سرقة نبض', price: 5, limit: 3 },

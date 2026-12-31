@@ -64,7 +64,7 @@ export interface PublicTeam {
 
 /**
  * شارةُ بطاقةٍ فاعلة — يحسبها السيرفر مرّةً وترسمها الشاشات الثلاث.
- * n: ثواني الوقت أو السرقة (سالبةٌ للمسروق منه) أو ما بقي من الدرع.
+ * n: ثواني الوقت أو السرقة (سالبةٌ للمسروق منه) أو ما بقي من السماح.
  * who: الطرفُ الآخر في السرقة أو المبارزة. mine/theirs: نتيجة المبارزة الحيّة.
  */
 export interface Effect {
@@ -124,7 +124,7 @@ export type CardId =
   | 'mirror';
 
 export interface CardEvent {
-  kind: 'hit' | 'blocked' | 'reflected' | 'duel';
+  kind: 'hit' | 'blocked' | 'parried' | 'reflected' | 'duel';
   card: CardId;
   by: string;
   on: string;
@@ -156,7 +156,7 @@ export interface Shop {
   pending: Partial<Record<CardId, boolean>>;
   chosen: Partial<Record<CardId, string[]>>;
   /** الخصوم مرتّبين بنقاط الفوز — above: أعلى منك (تجوز مبارزته) */
-  rivals: { id: string; name: string; score: number; above: boolean; dueled?: boolean }[];
+  rivals: { id: string; name: string; score: number; above: boolean; dueled?: boolean; struck?: boolean }[];
 }
 
 export interface RoomResult {
