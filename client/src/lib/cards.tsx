@@ -80,6 +80,12 @@ export const CARD_LOOK: Record<CardId, CardLook> = {
   },
 };
 
+export const CARD_GROUPS: { title: string; cards: CardId[] }[] = [
+  { title: 'دعم', cards: ['time', 'revive', 'double'] },
+  { title: 'هجوم', cards: ['freeze', 'steal', 'duel'] },
+  { title: 'دفاع', cards: ['shield', 'mirror'] },
+];
+
 export const ATTACK_DONE: Partial<Record<CardId, (name: string) => string>> = {
   freeze: (name) => `جمّدتَ ${name}`,
   steal: (name) => `ستسرق من ${name}`,

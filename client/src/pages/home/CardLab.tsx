@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { CardId } from '../../lib/types';
 import { CARD_LOOK } from '../../lib/cards';
-import { CardArt, CardTrace } from '../../components/art';
 import { SparkIcon } from '../../components/icons';
 import { Lane } from '../../components/game';
 import { formatTime } from '../../components/ui';
@@ -195,6 +194,7 @@ export function CardLab() {
           const away = wrap(i - at + HALF, CATALOG.length) - HALF;
           const lap = Math.floor((i - at + HALF) / CATALOG.length);
           const far = Math.abs(away);
+          const { Icon, color } = CARD_LOOK[c.id];
           return (
             <button
               key={`${c.id}${lap}`}
@@ -204,14 +204,13 @@ export function CardLab() {
               tabIndex={far > 2 ? -1 : 0}
               data-card={c.id}
               className={`lab-card card-face ${away === 0 ? 'is-lit' : ''} ${far > 2 ? 'is-away' : ''}`}
-              style={{ '--c': CARD_LOOK[c.id].color, '--d': away, '--far': far } as CSSProperties}
+              style={{ '--c': color, '--d': away, '--far': far } as CSSProperties}
               onClick={() => {
                 tap();
                 pick(at + away);
               }}
             >
-              <CardArt id={c.id} live={away === 0 && inView} className="lab-art" />
-              <CardTrace id={c.id} live={away === 0 && inView} />
+              <Icon size={72} strokeWidth={1.6} className="card-icon" />
               <span className="lab-card-name">{c.name}</span>
               <span className="lab-card-price tnum">
                 <SparkIcon size={14} />

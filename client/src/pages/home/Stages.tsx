@@ -1,12 +1,10 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { CARD_LOOK } from '../../lib/cards';
 import type { CardId } from '../../lib/types';
-import { CardArt, CardTrace } from '../../components/art';
 import { Lane } from '../../components/game';
 import { CheckIcon, CrownIcon, FlatlineIcon, SparkIcon } from '../../components/icons';
-import { playersWord } from '../../components/lives';
 import { dangerLevel, formatTime, levelVar } from '../../components/ui';
-import { DEMO, QUESTIONS, arabic } from './demo';
+import { CATALOG, DEMO, QUESTIONS, arabic } from './demo';
 import { useInView, usePageVisible, useReel } from './hooks';
 
 const CREW = ['الظلّ', 'البرق', 'النسر', 'الموج'];
@@ -114,11 +112,9 @@ function StopStage({ t }: { t: number }) {
   );
 }
 
-const HAND: { id: CardId; price: number }[] = [
-  { id: 'time', price: 4 },
-  { id: 'freeze', price: 5 },
-  { id: 'double', price: 7 },
-];
+const HAND = (['time', 'freeze', 'double'] as CardId[]).map((id) =>
+  CATALOG.find((card) => card.id === id)!,
+);
 const RIGHT_AT = [500, 1200, 1900];
 const PAID_AT = 2500;
 const BUY_AT = 3700;
@@ -152,31 +148,34 @@ function SparksStage({ t }: { t: number }) {
         )}
       </div>
       <div className="act-hand">
-        {HAND.map(({ id, price }, i) => (
-          <span
-            key={id}
-            data-card={id}
-            style={{ '--c': CARD_LOOK[id].color, '--i': i - 1 } as CSSProperties}
-            className={`act-card card-face ${
-              id !== 'freeze'
-                ? bought
-                  ? 'is-out'
-                  : ''
-                : hit
-                  ? 'is-thrown'
-                  : bought
-                    ? 'is-lit'
+        {HAND.map(({ id, name, price }, i) => {
+          const { Icon, color } = CARD_LOOK[id];
+          return (
+            <span
+              key={id}
+              data-card={id}
+              style={{ '--c': color, '--i': i - 1 } as CSSProperties}
+              className={`act-card card-face ${
+                id !== 'freeze'
+                  ? bought
+                    ? 'is-out'
                     : ''
-            }`}
-          >
-            <CardArt id={id} live={id === 'freeze' && bought} />
-            <CardTrace id={id} />
-            <span className="lab-card-price tnum">
-              <SparkIcon size={13} />
-              {arabic(price)}
+                  : hit
+                    ? 'is-thrown'
+                    : bought
+                      ? 'is-lit'
+                      : ''
+              }`}
+            >
+              <Icon size={48} strokeWidth={1.8} className="card-icon" />
+              <b className="act-card-name">{name}</b>
+              <span className="lab-card-price tnum">
+                <SparkIcon size={13} />
+                {arabic(price)}
+              </span>
             </span>
-          </span>
-        ))}
+          );
+        })}
       </div>
       <div className={`act-lane ${hit ? 'frosted' : ''}`}>
         <span className="act-who">{CREW[1]}</span>
@@ -199,7 +198,6 @@ const TRACE = {
 const STEPS: {
   title: string;
   trace: string;
-  rules: { value: string; label: string; tone?: 'up' | 'down' | 'spark' }[];
   long: number;
   still: number;
   act: (t: number) => ReactNode;
@@ -207,10 +205,6 @@ const STEPS: {
   {
     title: 'وقتك ينقص، وإجابتك تنقذه',
     trace: TRACE.alive,
-    rules: [
-      { value: PLUS, label: 'ثوانٍ للصحيحة', tone: 'up' },
-      { value: MINUS, label: 'ثوانٍ للخاطئة', tone: 'down' },
-    ],
     long: 6400,
     still: 1800,
     act: (t) => <AnswerStage t={t} />,
@@ -218,10 +212,6 @@ const STEPS: {
   {
     title: 'يتوقف نبضٌ، فتظهر النتائج',
     trace: TRACE.stop,
-    rules: [
-      { value: `+${arabic(1)}`, label: 'نقطة لكل صحيحة' },
-      { value: `+${arabic(5)}`, label: 'نقاط لأطول نبض' },
-    ],
     long: 8600,
     still: 7000,
     act: (t) => <StopStage t={t} />,
@@ -229,27 +219,13 @@ const STEPS: {
   {
     title: 'شراراتك تشتري بطاقاتك',
     trace: TRACE.spark,
-    rules: [
-      { value: `+${arabic(3)}`, label: 'شرارات كل جولة', tone: 'spark' },
-      { value: `+${arabic(2)}`, label: 'لكل ٣ صحيحة متتالية', tone: 'spark' },
-    ],
     long: 7600,
     still: 3000,
     act: (t) => <SparksStage t={t} />,
   },
 ];
 
-function Step({
-  step,
-  n,
-  title,
-  ruled,
-}: {
-  step: (typeof STEPS)[number];
-  n: number;
-  title: string;
-  ruled: boolean;
-}) {
+function Step({ step, n }: { step: (typeof STEPS)[number]; n: number }) {
   const [box, inView] = useInView<HTMLLIElement>();
   const visible = usePageVisible();
   const [frames] = useState(() => [{ long: step.long, still: step.still }]);
@@ -258,7 +234,7 @@ function Step({
     <li ref={box} className="step">
       <div className="step-head">
         <b className="step-n tnum">{arabic(n)}</b>
-        <h3>{title}</h3>
+        <h3>{step.title}</h3>
         <svg
           viewBox="0 0 240 44"
           preserveAspectRatio="none"
@@ -276,36 +252,15 @@ function Step({
       <div key={at} className="step-screen" aria-hidden="true">
         {step.act(t)}
       </div>
-      {ruled && (
-        <dl className="step-rules">
-          {step.rules.map((rule) => (
-            <div key={rule.label}>
-              <dt>{rule.label}</dt>
-              <dd className={`tnum is-${rule.tone ?? 'point'}`}>
-                {rule.tone === 'spark' && <SparkIcon size={18} />}
-                {rule.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
     </li>
   );
 }
 
-export function Stages({ strip = false, lives = 1 }: { strip?: boolean; lives?: number }) {
+export function Stages() {
   return (
-    <ol className={`steps ${strip ? 'is-strip no-scrollbar' : ''}`}>
+    <ol className="steps">
       {STEPS.map((step, i) => (
-        <Step
-          key={step.title}
-          step={step}
-          n={i + 1}
-          title={
-            i === 1 && lives > 1 ? `يتوقف نبض ${playersWord(lives)}، فتظهر النتائج` : step.title
-          }
-          ruled={strip}
-        />
+        <Step key={step.title} step={step} n={i + 1} />
       ))}
     </ol>
   );

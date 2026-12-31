@@ -1177,9 +1177,9 @@ function ReviewRow({
     <li className="tile review-row">
       <span className={`review-mark ${item.isCorrect ? 'is-right' : 'is-wrong'}`}>
         {item.isCorrect ? (
-          <CheckIcon size={16} strokeWidth={3.5} />
+          <CheckIcon size={24} strokeWidth={3.2} />
         ) : (
-          <CloseIcon size={16} strokeWidth={3.5} />
+          <CloseIcon size={24} strokeWidth={3.2} />
         )}
       </span>
       <div className="min-w-0 flex-1">

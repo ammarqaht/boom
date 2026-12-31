@@ -37,12 +37,12 @@ import {
   useTheme,
   type MenuAction,
 } from '../components/ui';
-import { CardArt } from '../components/art';
+import { CardChip } from '../components/CardChip';
 import { HomeLink, PulseTabs } from '../components/pulse';
 import { CODE_LENGTH, CodeCells } from '../components/CodeCells';
 import { Lobby } from './play/Lobby';
 import { Monitor } from './play/Monitor';
-import { BuyTime, Figures, RoundHead } from './play/RoundHead';
+import { BreakTimer, PlayerCard } from './play/PlayerCard';
 import {
   ExitIcon,
   HistoryIcon,
@@ -678,7 +678,7 @@ function TeamScreen({
         {/* m-auto يوسّط اللوحة حين تقصر، ولا يقصّ أعلاها حين تطول */}
         <div className="m-auto w-full">
           {/* الكشفُ يصل الجوّالَ في لحظته على الشاشة: يرى كلٌّ من كان يبارزه */}
-          {state.teamsCount > 1 && <Figures state={state} money={false} />}
+          {state.teamsCount > 1 && <PlayerCard state={state} />}
           <Standings standings={state.standings} meId={state.id} names={unmask?.names} />
           <CommentCard onSend={(payload) => ask('feedback:comment', payload)} />
           <TheEnd
@@ -741,7 +741,7 @@ function TeamScreen({
             <div className="ready-row">
               {ready.map(({ id, short }) => (
                 <span key={id} className="rise-in">
-                  <CardArt id={id} live />
+                  <CardChip id={id} />
                   {short && <b className="tnum">{short}</b>}
                 </span>
               ))}
@@ -1033,8 +1033,8 @@ function RoundEnd({
    * أعلى البطاقة إلى آخر صفّ.
    */
   return (
-    <div className="-mx-3.5 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-3.5 pb-4">
-      <RoundHead
+    <div className="-mx-3.5 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-3.5 pt-3.5 pb-4">
+      <PlayerCard
         state={state}
         menu={<Menu actions={actions} />}
         live={live}
@@ -1046,7 +1046,7 @@ function RoundEnd({
           theirs: duel.theirs,
         }))}
       />
-      <BuyTime ms={state.breakMs ?? 0} />
+      <BreakTimer ms={state.breakMs ?? 0} />
 
       <PulseTabs
         label="بين الجولتين"
@@ -1154,7 +1154,7 @@ function StandBy({
         <div className="ready-row">
           {ready.map((card) => (
             <span key={card.id}>
-              <CardArt id={card.id} live />
+              <CardChip id={card.id} />
             </span>
           ))}
         </div>
@@ -1163,7 +1163,7 @@ function StandBy({
         <Pulses teams={playing} meId={state.id} />
       ) : (
         <>
-          <RoundHead state={state} />
+          <PlayerCard state={state} />
           <div className="mt-4">
             <Ranking teams={teams} meId={state.id} />
           </div>

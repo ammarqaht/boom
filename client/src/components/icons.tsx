@@ -334,11 +334,11 @@ export const FortIcon = (p: IconProps) => (
 );
 
 export const MirrorIcon = (p: IconProps) => (
-  <Icon {...p}><path d="M12 3v18" /><path d="M8 7 4 11l4 4" /><path d="M4 11h6" /><path d="m16 9 4 4-4 4" /><path d="M20 13h-6" /></Icon>
+  <Icon {...p}><ellipse cx="12" cy="9" rx="6.5" ry="7" /><path d="M12 16v6" /><path d="m9.4 9.2 3.4-3.6M11.6 12l3-3.2" /></Icon>
 );
 
 export const StealIcon = (p: IconProps) => (
-  <Icon {...p}><path d="M3 12h3l2-4 3 8 2-5 1.5 2H17" /><path d="m17 9 4 3-4 3" /></Icon>
+  <Icon {...p}><path d="M4.5 21v-9a7.5 7.5 0 0 1 15 0v9h-4.6v-9a2.9 2.9 0 0 0-5.8 0v9z" /><path d="M4.5 17h4.6M14.9 17h4.6" /></Icon>
 );
 
 export const ReviveIcon = (p: IconProps) => (
