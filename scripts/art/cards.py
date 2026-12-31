@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = Path(__file__).parent
 SRC = HERE / 'src'
@@ -58,62 +58,73 @@ def blank():
     return Image.new('RGBA', (SIZE, SIZE))
 
 
+def accent(image, file, name, pick, low=0.45, high=1.0):
+    source = Image.open(SRC / f'{file}.png').convert('RGBA')
+    colored = tint(file, name, low, high)
+    red, green, blue, _ = source.split()
+    mask = Image.new('L', source.size)
+    mask.putdata([255 if pick(*rgb) else 0 for rgb in zip(red.tobytes(), green.tobytes(), blue.tobytes())])
+    out = image.copy()
+    out.paste(colored, (0, 0), mask.filter(ImageFilter.GaussianBlur(1)))
+    out.putalpha(image.getchannel('A'))
+    return out
+
+
+def disc(file, box, name, low, high):
+    face = ImageDraw.Draw(file)
+    face.ellipse(box, fill=(*ramp(name, low), 255))
+    face.ellipse(tuple(v + (6 if k < 2 else -6) for k, v in enumerate(box)), fill=(*ramp(name, high), 255))
+    return file
+
+
 def time():
-    return tint('stopwatch', 'green', 0.24, 0.98)
+    return accent(
+        tint('stopwatch', 'cyan', 0.12, 0.98), 'stopwatch', 'green', lambda r, g, b: r > 150 and g < 110 and r > b * 1.25, 0.5, 0.86
+    )
 
 
 def shield():
-    return tint('shield', 'cyan', 0.24, 0.98)
+    return tint('shield', 'cyan', 0.2, 0.98)
 
 
 def revive():
-    out = blank()
-    put(out, tint('red_heart', 'red', 0.2, 0.86), 1, 128, 128)
-    put(out, tint('high_voltage', 'gold', 0.72, 1), 0.66, 130, 130)
+    out = tint('red_heart', 'cyan', 0.12, 0.82)
+    put(out, tint('high_voltage', 'red', 0.66, 0.96), 0.66, 130, 130)
     return out
 
 
 def double():
-    coin = tint('coin', 'gold', 0.18, 0.9)
-    face = ImageDraw.Draw(coin)
-    face.ellipse((46, 46, 210, 210), fill=(196, 146, 42, 255))
-    font = ImageFont.truetype(str(FONT), 112)
-    face.text((128, 128), '×٢', font=font, fill=(255, 248, 222, 255), anchor='mm')
+    font = ImageFont.truetype(str(FONT), 116)
+    coin = disc(tint('coin', 'cyan', 0.24, 0.94), (44, 44, 212, 212), 'cyan', 0.2, 0.3)
+    ImageDraw.Draw(coin).text((128, 128), '×٢', font=font, fill=(*ramp('gold', 0.8), 255), anchor='mm')
     out = blank()
-    back = tint('coin', 'gold', 0.1, 0.62)
-    ImageDraw.Draw(back).ellipse((46, 46, 210, 210), fill=(122, 86, 22, 255))
-    put(out, back, 0.7, 170, 94)
+    put(out, disc(tint('coin', 'cyan', 0.16, 0.66), (44, 44, 212, 212), 'cyan', 0.12, 0.2), 0.7, 170, 94)
     put(out, coin, 0.78, 104, 152)
     return out
 
 
 def freeze():
-    out = tint('ice', 'ice', 0.2, 0.66)
-    put(out, tint('red_heart', 'red', 0.4, 0.9), 0.6, 128, 142)
-    put(out, fade(tint('ice', 'ice', 0.4, 1), 0.52), 1, 128, 128)
+    out = tint('ice', 'ice', 0.3, 0.8)
+    put(out, tint('red_heart', 'cyan', 0.1, 0.62), 0.58, 128, 142)
+    put(out, fade(tint('ice', 'ice', 0.5, 1), 0.5), 1, 128, 128)
     return out
 
 
 def steal():
     out = blank()
-    put(out, tint('magnet', 'orange', 0.46, 1), 0.86, 128, 104)
-    put(out, tint('red_heart', 'red', 0.3, 0.9), 0.36, 128, 206)
+    put(out, tint('magnet', 'cyan', 0.34, 1), 0.86, 128, 104)
+    put(out, tint('red_heart', 'orange', 0.42, 0.86), 0.36, 128, 206)
     return out
 
 
 def duel():
-    warm, cold = tint('crossed_swords', 'red', 0.1, 0.94), tint('crossed_swords', 'cyan', 0.1, 0.94)
+    warm, cold = tint('crossed_swords', 'red', 0.16, 0.94), tint('crossed_swords', 'cyan', 0.16, 0.94)
     warm.paste(cold.crop((0, 0, 128, SIZE)), (0, 0))
     return warm
 
 
 def mirror():
-    out = tint('mirror', 'silver', 0.16, 0.9)
-    glass = tint('mirror', 'cyan', 0.3, 1.0)
-    hole = Image.new('L', out.size)
-    ImageDraw.Draw(hole).ellipse((84, 40, 172, 216), fill=255)
-    out.paste(glass, (0, 0), hole)
-    return out
+    return accent(tint('mirror', 'cyan', 0.1, 0.78), 'mirror', 'silver', lambda r, g, b: b > 170 and g > 170, 0.36, 1)
 
 
 DEST.mkdir(parents=True, exist_ok=True)

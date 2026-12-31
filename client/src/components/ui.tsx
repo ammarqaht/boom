@@ -13,12 +13,9 @@ import {
   ChevronIcon,
   MenuIcon,
   MoonIcon,
-  SoundOffIcon,
-  SoundOnIcon,
   SunIcon,
 } from './icons';
 import QRCode from 'qrcode';
-import { isMuted, setMuted } from '../lib/sound';
 
 /* ════════════ الوقت والحالة ════════════ */
 
@@ -691,26 +688,6 @@ export function PulseMark({ size = 26, className = '' }: { size?: number; classN
 
 /* ════════════ أدوات الشاشات ════════════ */
 
-export function MuteButton() {
-  const [muted, setMutedState] = useState(isMuted());
-  const label = muted ? 'تشغيل الصوت' : 'كتم الصوت';
-  return (
-    <IconButton
-      size="bar"
-      title={label}
-      aria-label={label}
-      danger={muted}
-      onClick={() => {
-        const next = !muted;
-        setMuted(next);
-        setMutedState(next);
-      }}
-    >
-      {muted ? <SoundOffIcon size={17} /> : <SoundOnIcon size={17} />}
-    </IconButton>
-  );
-}
-
 export interface MenuAction {
   label: string;
   icon?: ReactNode;
@@ -1031,12 +1008,10 @@ export function Toasts() {
               '--life': `${NOTE_MS}ms`,
             } as CSSProperties
           }
-          className={`toast-note flex w-full max-w-[26rem] items-center gap-3 py-3 pe-4 ps-5 ${
+          className={`toast-note flex w-full max-w-[26rem] items-center gap-3 px-4 py-3 ${
             item.out ? 'is-out' : ''
           }`}
         >
-          <span className="toast-edge" aria-hidden="true" />
-
           {item.icon && (
             <span
               className={`relative flex size-10 shrink-0 items-center justify-center rounded-chip ${BADGE[item.tone]}`}

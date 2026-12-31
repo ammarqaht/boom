@@ -270,7 +270,7 @@ export function Practice({ startKey }: { startKey: number }) {
                   onClick={() => answer(i)}
                   disabled={!!reveal || paused}
                   style={{ '--opt': `var(--color-opt-${i + 1})` } as CSSProperties}
-                  className={`opt demo-opt ${mark(i)}`}
+                  className={`opt opt-mid demo-opt ${mark(i)}`}
                 >
                   {option}
                 </button>

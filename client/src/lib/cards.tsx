@@ -80,13 +80,6 @@ export const CARD_LOOK: Record<CardId, CardLook> = {
   },
 };
 
-/** البطاقات في المتجر ثلاثُ زمر: ما تعين به نفسك، وما تضرب به غيرك، وما تصدّ به */
-export const CARD_GROUPS: { title: string; cards: CardId[] }[] = [
-  { title: 'دعم', cards: ['time', 'revive', 'double'] },
-  { title: 'هجوم', cards: ['freeze', 'steal', 'duel'] },
-  { title: 'دفاع', cards: ['shield', 'mirror'] },
-];
-
 export const ATTACK_DONE: Partial<Record<CardId, (name: string) => string>> = {
   freeze: (name) => `جمّدتَ ${name}`,
   steal: (name) => `ستسرق من ${name}`,
@@ -112,6 +105,8 @@ export const pointsWord = (n: number) => {
   return pick === 'two' ? 'نقطتان' : pick === 'few' ? 'نقاط' : 'نقطة';
 };
 
+const LTR = '\u200e';
+
 /**
  * نصُّ الشارة — قصيرٌ يُقرأ على شريطٍ ضيّق، ومعه وصفٌ أطول للتلميح.
  * المبارزة تُقرأ نتيجتُها الحيّة: «٣:٢ النسور».
@@ -119,7 +114,7 @@ export const pointsWord = (n: number) => {
 export function effectText(fx: Effect): { short: string; long: string } {
   switch (fx.card) {
     case 'time':
-      return { short: `+${fx.n}`, long: `بدأ بوقتٍ إضافي +${fx.n} ث` };
+      return { short: `${LTR}+${fx.n}`, long: `بدأ بوقتٍ إضافي +${fx.n} ث` };
     case 'shield':
       return {
         short: `×${fx.n}`,
@@ -131,8 +126,8 @@ export function effectText(fx: Effect): { short: string; long: string } {
       return { short: 'مرآة', long: 'مرآةٌ تردّ الهجوم' };
     case 'steal':
       return (fx.n ?? 0) < 0
-        ? { short: `${fx.n} ${fx.who}`, long: `سرق منه ${fx.who} ${-(fx.n ?? 0)} ث` }
-        : { short: `+${fx.n} ${fx.who}`, long: `سرق ${fx.n} ث من ${fx.who}` };
+        ? { short: `${LTR}${fx.n} ${fx.who}`, long: `سرق منه ${fx.who} ${-(fx.n ?? 0)} ث` }
+        : { short: `${LTR}+${fx.n} ${fx.who}`, long: `سرق ${fx.n} ث من ${fx.who}` };
     case 'duel':
       return {
         short: `${fx.mine ?? 0}:${fx.theirs ?? 0} ${fx.who}`,

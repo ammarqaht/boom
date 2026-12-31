@@ -351,7 +351,7 @@ export function PulseTabs<T extends string>({
   className = '',
 }: {
   value: T;
-  tabs: { id: T; label: string; icon?: ReactNode; count?: number }[];
+  tabs: { id: T; label: string; icon?: ReactNode; count?: number | string }[];
   onPick: (id: T) => void;
   label: string;
   className?: string;

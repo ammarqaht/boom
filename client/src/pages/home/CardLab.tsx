@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { CardId } from '../../lib/types';
 import { CARD_LOOK } from '../../lib/cards';
-import { CardArt } from '../../components/art';
+import { CardArt, CardTrace } from '../../components/art';
 import { SparkIcon } from '../../components/icons';
 import { Lane } from '../../components/game';
 import { formatTime } from '../../components/ui';
@@ -211,6 +211,7 @@ export function CardLab() {
               }}
             >
               <CardArt id={c.id} live={away === 0 && inView} className="lab-art" />
+              <CardTrace id={c.id} live={away === 0 && inView} />
               <span className="lab-card-name">{c.name}</span>
               <span className="lab-card-price tnum">
                 <SparkIcon size={14} />

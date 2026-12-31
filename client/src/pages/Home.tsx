@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Credit, useTheme } from '../components/ui';
 import { ScreenIcon, SlidersIcon } from '../components/icons';
+import { CODE_LENGTH, CodeCells } from '../components/CodeCells';
 import { PulseLine, PulseLink, useGo, type PulseHandle } from '../components/pulse';
 import { Stages } from './home/Stages';
 import { CardLab } from './home/CardLab';
 import { Practice } from './home/Practice';
 import { tap } from './home/hooks';
 
-const CODE_LENGTH = 4;
 const GO_DELAY_MS = 260;
 
-function CodeCells({ onBeat }: { onBeat?: (power: number) => void }) {
+function RoomCode({ onBeat }: { onBeat?: (power: number) => void }) {
   const go = useGo();
   const [code, setCode] = useState('');
   const ready = code.length === CODE_LENGTH;
@@ -21,11 +21,7 @@ function CodeCells({ onBeat }: { onBeat?: (power: number) => void }) {
     return () => window.clearTimeout(id);
   }, [ready, code, go]);
 
-  const type = (raw: string) => {
-    const next = raw
-      .toUpperCase()
-      .replace(/[^A-Z0-9]/g, '')
-      .slice(0, CODE_LENGTH);
+  const type = (next: string) => {
     if (next.length > code.length) {
       onBeat?.(next.length === CODE_LENGTH ? 1.45 : 1.15);
       tap();
@@ -33,30 +29,7 @@ function CodeCells({ onBeat }: { onBeat?: (power: number) => void }) {
     setCode(next);
   };
 
-  return (
-    <span className="join-cells" dir="ltr">
-      {Array.from({ length: CODE_LENGTH }, (_, i) => (
-        <span
-          key={i}
-          className={`join-cell tnum ${code[i] ? 'is-on' : ''} ${i === code.length ? 'is-next' : ''}`}
-          aria-hidden="true"
-        >
-          {code[i] ?? ''}
-        </span>
-      ))}
-      <input
-        value={code}
-        onChange={(event) => type(event.target.value)}
-        aria-label="رمز الغرفة"
-        inputMode="text"
-        autoCapitalize="characters"
-        autoComplete="off"
-        autoCorrect="off"
-        spellCheck={false}
-        className="join-input"
-      />
-    </span>
-  );
+  return <CodeCells value={code} onType={type} />;
 }
 
 function Doors({ onBeat }: { onBeat?: (power: number) => void }) {
@@ -64,7 +37,7 @@ function Doors({ onBeat }: { onBeat?: (power: number) => void }) {
     <div className="doors">
       <label className="door">
         <span className="door-label">معي رمز الغرفة</span>
-        <CodeCells onBeat={onBeat} />
+        <RoomCode onBeat={onBeat} />
       </label>
       <span className="door-or">
         <span>أو</span>
@@ -114,7 +87,7 @@ export default function Home() {
       </section>
 
       <section id="cards" className="home-part">
-        <h2>البطاقات</h2>
+        <h2>البطاقات واستعمالاتها</h2>
         <CardLab />
       </section>
 

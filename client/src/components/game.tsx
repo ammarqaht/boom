@@ -24,6 +24,7 @@ import {
   CloseIcon,
   CrownIcon,
   DuelIcon,
+  FlagIcon,
   FlatlineIcon,
   HistoryIcon,
   PauseIcon,
@@ -474,13 +475,23 @@ export function Countdown({ ms, leaving }: { ms: number; leaving?: boolean }) {
         leaving ? 'veil-out' : ''
       }`}
     >
-      <p className="text-lg font-bold tracking-[0.2em] text-muted">استعدّ</p>
+      <p className="text-2xl font-black text-ink-2">استعدّ</p>
       <div
         key={seconds}
-        className="thump tnum mt-4 text-[7rem] leading-none font-black text-signal"
+        className="thump tnum mt-3 text-[clamp(9rem,24vh,16rem)] leading-none font-black text-signal"
       >
         {seconds}
       </div>
+      <svg
+        key={`b${seconds}`}
+        viewBox="0 0 390 90"
+        preserveAspectRatio="none"
+        className="count-beat"
+        style={{ '--power': 1.3 - seconds * 0.2 } as CSSProperties}
+        aria-hidden="true"
+      >
+        <path d="M390 45H238l-9-7-9 7h-9l-5 6-9-46-10 78-7-32h-9l-10-9-10 9H0" />
+      </svg>
     </div>
   );
 }
@@ -878,7 +889,6 @@ export function Standings({
           className="rise-in relative overflow-hidden rounded-card bg-surface shadow-[inset_0_0_0_2px_var(--color-signal)]"
           style={{ padding: px(14, 1.3, 26), animationDelay: '0.1s' }}
         >
-          <span className="absolute inset-y-0 start-0 w-1.5 bg-signal" aria-hidden="true" />
           <div className="flex items-center" style={{ gap: px(10, 1.1, 22) }}>
             <CrownIcon
               className="shrink-0 text-signal"
@@ -1126,70 +1136,6 @@ export function CommentCard({
   );
 }
 
-/** زرّ البلاغ تحت كل سؤال في المراجعة */
-function ReportRow({
-  reported,
-  onReport,
-}: {
-  reported: boolean;
-  onReport: (reason: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-
-  if (reported) {
-    return (
-      <p className="mt-3 border-t border-line pt-2.5 text-xs font-black text-danger">
-        شكراً، وصلت ملاحظتك عن هذا السؤال
-      </p>
-    );
-  }
-
-  if (!open) {
-    return (
-      /*
-       * إطارٌ خفيفٌ حوله لا خطٌّ فوقه وحده.
-       *
-       * كان سطراً بلا حدٍّ تحت سطور الخيارات، فيُقرأ خياراً خامساً بلون
-       * باهت. والإطارُ يقول: هذا زرٌّ من جنسٍ آخر.
-       */
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        /* أخفّ من الأحمر الصريح: دعوةٌ لا إنذار — واللاعب لتوّه خرج من جولة */
-        className="mt-3 w-full rounded-chip px-3 py-2 text-right text-xs font-bold text-muted shadow-[inset_0_0_0_1px_var(--color-line-2)] transition hover:bg-danger-2 hover:text-danger"
-      >
-        بلّغ عن خطأ
-      </button>
-    );
-  }
-
-  return (
-    <div className="mt-3 grid gap-1.5 border-t border-line pt-2.5">
-      <div className="grid grid-cols-2 gap-1.5">
-        {REPORT_REASONS.map((reason, i) => (
-          <button
-            key={reason}
-            type="button"
-            onClick={() => onReport(reason)}
-            className={`rounded-chip px-2 py-2 text-xs font-black text-danger shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-danger)_35%,transparent)] transition hover:bg-danger-2 ${
-              i === REPORT_REASONS.length - 1 && REPORT_REASONS.length % 2 ? 'col-span-2' : ''
-            }`}
-          >
-            {reason}
-          </button>
-        ))}
-      </div>
-      <button
-        type="button"
-        onClick={() => setOpen(false)}
-        className="justify-self-start rounded-chip px-2 py-1 text-xs font-black text-muted transition hover:text-ink"
-      >
-        تراجع
-      </button>
-    </div>
-  );
-}
-
 export function ReviewList({
   review,
   reported,
@@ -1200,78 +1146,88 @@ export function ReviewList({
   onReport?: (questionId: string, reason: string) => void;
 }) {
   if (review.length === 0) {
-    return <p className="py-6 text-center text-muted">لم تُجب عن أي سؤال في هذه الجولة</p>;
+    return <p className="py-10 text-center font-bold text-muted">لم تُجب عن أي سؤال</p>;
   }
 
   return (
-    <div className="grid gap-2.5">
+    <ol className="grid gap-2">
       {review.map((item, index) => (
-        <div
+        <ReviewRow
           key={`${item.id}-${index}`}
-          className="tile rise-in p-4"
-          style={{ animationDelay: `${Math.min(index * 0.05, 0.5)}s` }}
-        >
-          <div className="mb-3 flex items-start gap-3">
-            <span
-              className={`flex size-6 shrink-0 items-center justify-center rounded-chip ${
-                item.isCorrect ? 'bg-safe text-ground' : 'bg-danger text-ground'
-              }`}
-            >
-              {item.isCorrect ? (
-                <CheckIcon size={13} strokeWidth={3.5} />
-              ) : (
-                <CloseIcon size={13} strokeWidth={3.5} />
-              )}
-            </span>
-            <p className="flex-1 leading-relaxed font-bold">
-              <span className="tnum text-faint">{index + 1}. </span>
-              {item.q}
-              {item.flag && (
-                <Flag code={item.flag} className="ms-2 inline-block h-[18px] align-[-3px]" />
-              )}
-            </p>
-          </div>
+          item={item}
+          reported={reported?.has(item.id) ?? false}
+          onReport={onReport && ((reason) => onReport(item.id, reason))}
+        />
+      ))}
+    </ol>
+  );
+}
 
-          <div className="grid gap-1 pr-9">
-            {item.options.map((option, i) => {
-              const isAnswer = i === item.answer;
-              const isChoice = i === item.choice;
-              if (!isAnswer && !isChoice) {
-                return (
-                  <div key={i} className="px-3 py-1.5 text-sm text-muted">
-                    {option}
-                  </div>
-                );
-              }
-              return (
-                <div
-                  key={i}
-                  className={`flex items-center justify-between gap-3 rounded-chip px-3 py-1.5 text-sm font-bold ${
-                    isAnswer ? 'bg-safe/15 text-safe' : 'bg-danger/15 text-danger'
+function ReviewRow({
+  item,
+  reported,
+  onReport,
+}: {
+  item: ReviewItem;
+  reported: boolean;
+  onReport?: (reason: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="tile review-row">
+      <span className={`review-mark ${item.isCorrect ? 'is-right' : 'is-wrong'}`}>
+        {item.isCorrect ? (
+          <CheckIcon size={16} strokeWidth={3.5} />
+        ) : (
+          <CloseIcon size={16} strokeWidth={3.5} />
+        )}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="leading-relaxed font-bold">
+          {item.q}
+          {item.flag && (
+            <Flag code={item.flag} className="ms-2 inline-block h-[18px] align-[-3px]" />
+          )}
+        </p>
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-3 font-black">
+          <span className="text-safe">{item.options[item.answer]}</span>
+          {!item.isCorrect && item.choice !== null && item.choice !== undefined && (
+            <s className="text-danger opacity-80">{item.options[item.choice]}</s>
+          )}
+        </p>
+        {reported ? (
+          <p className="mt-2 text-sm font-bold text-muted">وصلت ملاحظتك</p>
+        ) : (
+          open && (
+            <div className="mt-3 grid grid-cols-2 gap-1.5">
+              {REPORT_REASONS.map((reason, i) => (
+                <button
+                  key={reason}
+                  type="button"
+                  onClick={() => onReport?.(reason)}
+                  className={`tap min-h-11 rounded-chip bg-surface-2 px-2 text-sm font-black ${
+                    i === REPORT_REASONS.length - 1 && REPORT_REASONS.length % 2 ? 'col-span-2' : ''
                   }`}
                 >
-                  <span>{option}</span>
-                  <span className="shrink-0 text-xs opacity-80">
-                    {isAnswer && isChoice
-                      ? 'إجابتك صحيحة'
-                      : isAnswer
-                        ? 'الإجابة الصحيحة'
-                        : 'إجابتك'}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          {onReport && (
-            <ReportRow
-              reported={reported?.has(item.id) ?? false}
-              onReport={(reason) => onReport(item.id, reason)}
-            />
-          )}
-        </div>
-      ))}
-    </div>
+                  {reason}
+                </button>
+              ))}
+            </div>
+          )
+        )}
+      </div>
+      {onReport && !reported && (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label="بلّغ عن خطأ"
+          onClick={() => setOpen((was) => !was)}
+          className={`tap review-flag ${open ? 'is-on' : ''}`}
+        >
+          <FlagIcon size={18} />
+        </button>
+      )}
+    </li>
   );
 }
 

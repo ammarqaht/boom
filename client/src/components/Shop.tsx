@@ -10,7 +10,7 @@ import {
 } from 'react';
 import type { CardId, Shop as ShopData } from '../lib/types';
 import { ask } from '../lib/socket';
-import { CardArt } from './art';
+import { CardArt, CardTrace } from './art';
 import { toast } from './ui';
 import { CheckIcon, RestoreIcon, SnowflakeIcon, SparkIcon } from './icons';
 import { ATTACK_DONE, CARD_LOOK, sparksWord } from '../lib/cards';
@@ -130,8 +130,8 @@ export function Shop({ shop }: { shop: ShopData }) {
               data-card={card.id}
               className={`shop-tile card-face flex select-none ${
                 wide
-                  ? 'is-side col-span-3 min-h-[104px] flex-row items-center justify-start gap-2.5 px-3 text-right'
-                  : 'col-span-2 min-h-[132px] flex-col items-center justify-center gap-1 px-1.5'
+                  ? 'col-span-3 min-h-[108px] flex-row items-center justify-start gap-2.5 px-3 text-right'
+                  : 'col-span-2 min-h-[148px] flex-col items-center justify-center gap-1 px-2'
               } ${owned ? 'is-owned' : ''} ${
                 closed && !owned
                   ? 'opacity-40'
@@ -171,13 +171,17 @@ export function Shop({ shop }: { shop: ShopData }) {
                     <CheckIcon size={12} strokeWidth={3.5} />
                   </span>
                 ))}
-              <CardArt id={card.id} live={owned} className="size-[64px]" />
-              <span className={wide ? 'flex min-w-0 flex-col items-start gap-1' : 'contents'}>
+              <CardArt id={card.id} live={owned} className="size-[60px]" />
+              <span
+                className={
+                  wide
+                    ? 'flex min-w-0 flex-1 flex-col items-start gap-1'
+                    : 'flex w-full flex-col items-center gap-1'
+                }
+              >
+                <CardTrace id={card.id} live={owned} />
                 <b className="text-[15px] leading-tight font-black">{card.name}</b>
-                <span
-                  className="tnum flex items-center gap-1 text-[14px] font-black"
-                  style={{ color: card.affordable || owned ? 'inherit' : 'var(--color-muted)' }}
-                >
+                <span className="tnum flex items-center gap-1 text-[14px] font-black">
                   {card.used && !owned ? (
                     <span className="text-[12px] font-bold text-muted">استُنفدت</span>
                   ) : (
