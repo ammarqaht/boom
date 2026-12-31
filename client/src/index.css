@@ -3362,6 +3362,8 @@ textarea {
   color: var(--color-ink);
   font-size: clamp(26px, 4.4vw, 40px);
   font-weight: 900;
+  line-height: 1.6;
+  border-radius: 0;
   text-align: center;
   outline: none;
   transition: border-color 0.2s ease;
@@ -3422,8 +3424,8 @@ textarea {
     padding: 16px 14px 0;
   }
   .create-name {
-    margin-top: 10px;
-    padding-block: 6px 10px;
+    margin-top: 8px;
+    padding-block: 2px 4px;
   }
   .create-section {
     margin-top: 12px;
