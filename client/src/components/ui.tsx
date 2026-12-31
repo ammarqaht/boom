@@ -9,7 +9,6 @@ import {
   type RefObject,
 } from 'react';
 import {
-  ArrowIcon,
   CheckIcon,
   ChevronIcon,
   MenuIcon,
@@ -1279,22 +1278,6 @@ export function FormPage({
       </div>
       <Credit className="justify-center self-center px-5 pb-6" />
     </div>
-  );
-}
-
-/**
- * طريقُ العودة إلى الصفحة الرئيسية تحت زرّ الدخول أو الإنشاء: من فتح
- * البابَ الخطأ يرجع بضغطة، لا بزرّ الرجوع في المتصفّح يخمّن أين يقع.
- */
-export function HomeLink() {
-  return (
-    <a
-      href="/"
-      className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-chip py-3 text-[14px] font-bold text-muted transition hover:bg-surface-2 hover:text-ink"
-    >
-      <ArrowIcon size={16} className="-scale-x-100" />
-      الصفحة الرئيسية
-    </a>
   );
 }
 

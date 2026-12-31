@@ -2779,6 +2779,9 @@ textarea {
   .art-check {
     transition: none;
   }
+  .art-tile.is-on .art-label::before {
+    animation: none;
+  }
 }
 
 .score-row {

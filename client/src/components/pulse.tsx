@@ -13,6 +13,7 @@ import {
   type RefObject,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ArrowIcon } from './icons';
 import { barPercent, beatSeconds, dangerLevel, prefersReducedMotion } from './ui';
 
 export interface PulseHandle {
@@ -234,10 +235,14 @@ export function PulseLine({
 
 const SHUT_MS = 380;
 const OPEN_MS = 440;
+const READY_MS = 2000;
 
-type Cut = (swap: () => void, ready?: Promise<unknown>) => void;
+type Cut = (swap: () => void, ready?: Promise<unknown>) => boolean;
 
-const CutContext = createContext<Cut>((swap) => swap());
+const CutContext = createContext<Cut>((swap) => {
+  swap();
+  return true;
+});
 const PrepareContext = createContext<(to: string) => Promise<unknown>>(() => Promise.resolve());
 
 export const useCut = () => useContext(CutContext);
@@ -247,7 +252,12 @@ export function useGo() {
   const prepare = useContext(PrepareContext);
   const navigate = useNavigate();
   return useCallback(
-    (to: string) => cut(() => void navigate(to), prepare(to)),
+    (to: string) => {
+      const from = window.location.href;
+      cut(() => {
+        if (window.location.href === from) void navigate(to);
+      }, prepare(to));
+    },
     [cut, navigate, prepare],
   );
 }
@@ -263,12 +273,16 @@ export function PulseTransition({
   const busy = useRef(false);
 
   const cut = useCallback<Cut>((swap, ready) => {
-    if (busy.current) return;
-    if (prefersReducedMotion()) return swap();
+    if (busy.current) return false;
+    if (prefersReducedMotion()) {
+      swap();
+      return true;
+    }
     busy.current = true;
     setPhase('shut');
     const shut = new Promise((done) => window.setTimeout(done, SHUT_MS));
-    void Promise.allSettled([shut, ready]).then(() => {
+    const late = new Promise((done) => window.setTimeout(done, READY_MS));
+    void Promise.allSettled([shut, Promise.race([ready, late])]).then(() => {
       swap();
       setPhase('open');
       window.setTimeout(() => {
@@ -276,6 +290,7 @@ export function PulseTransition({
         setPhase('idle');
       }, OPEN_MS);
     });
+    return true;
   }, []);
 
   return (
@@ -316,6 +331,22 @@ export function PulseLink({
         go(to);
       }}
     />
+  );
+}
+
+/**
+ * طريقُ العودة إلى الصفحة الرئيسية تحت زرّ الدخول أو الإنشاء: من فتح
+ * البابَ الخطأ يرجع بضغطة، لا بزرّ الرجوع في المتصفّح يخمّن أين يقع.
+ */
+export function HomeLink() {
+  return (
+    <PulseLink
+      to="/"
+      className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-chip py-3 text-[14px] font-bold text-muted transition hover:bg-surface-2 hover:text-ink"
+    >
+      <ArrowIcon size={16} className="-scale-x-100" />
+      الصفحة الرئيسية
+    </PulseLink>
   );
 }
 

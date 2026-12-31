@@ -208,6 +208,7 @@ export default function Admin() {
   );
   const [roomName, setRoomName] = useState(() => loadSetup().name ?? '');
   const cut = useCut();
+  const creating = useRef(false);
   const wide = useWide();
   const [feed, setFeed] = useState<FeedItem[]>([]);
   /* الأسماءُ الحقيقية: تصل المنظّمَ وحده في قناته، لا في حال الغرفة العامة */
@@ -297,6 +298,8 @@ export default function Admin() {
 
   /* ثوابت الجولة لا تُرسل: السيرفر يطبّق قيمه الافتراضية */
   const createRoom = async () => {
+    if (creating.current) return;
+    creating.current = true;
     setError('');
     const res = await ask<{ code: string; adminKey: string; state: RoomState }>(
       'admin:createRoom',
@@ -306,10 +309,14 @@ export default function Admin() {
         name: roomName.trim(),
       },
     );
-    if (!res.ok) return setError(res.error);
+    if (!res.ok) {
+      creating.current = false;
+      return setError(res.error);
+    }
     saveAdminSession({ code: res.code, adminKey: res.adminKey });
     saveSetup({ name: roomName.trim(), bankIds, difficulty });
-    cut(() => setRoom((now) => now ?? res.state));
+    const show = () => setRoom((now) => now ?? res.state);
+    if (!cut(show)) show();
   };
 
   /* الوقتُ يُعدّ هنا بين رسائل السيرفر (lib/clock.ts) */

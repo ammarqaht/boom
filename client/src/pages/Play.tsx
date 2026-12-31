@@ -34,7 +34,6 @@ import {
   ErrorNote,
   Field,
   FormPage,
-  HomeLink,
   Input,
   Menu,
   MuteButton,
@@ -49,6 +48,7 @@ import {
   useTheme,
   type MenuAction,
 } from '../components/ui';
+import { HomeLink } from '../components/pulse';
 import {
   ExitIcon,
   HistoryIcon,

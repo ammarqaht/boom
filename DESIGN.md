@@ -240,6 +240,6 @@ Total distinct inconsistency items: 11 (items 1 to 3 and 5 contain multiple loca
 
 ## Change log
 
-- 2026-12-31 (update): Home became one screen with three channels; `components/pulse.tsx` added; organiser under 1280 px uses tabs (اللاعبون، النقاط، الأسئلة، الغرفة) with a bottom round dock and tap-to-open player rows; bank tiles keep their pictures with equal heights and a beat on the selected label; create page remembers the last setup on the device.
+- 2026-12-31 (update): Home became one screen with three channels; `components/pulse.tsx` added; organiser under 1280 px uses tabs (اللاعبون، النقاط، الأسئلة، الغرفة) with a bottom round dock; under 640 px player rows open on tap; bank tiles keep their pictures with equal heights and a beat on the selected label; create page remembers the last setup on the device.
 - 2026-10-10 (update): Landing page rewrite recorded (home-bar, three doors, practice `.demo-*`, card lab `.lab-*`, hall `.hall-*`); removed classes listed; App.tsx lazy routes and `RouteBoundary`; motion list gains `.demo-jolt` and `try-ping`; decision 11 added.
 - 2026-10-10: First version. Extracted from `client/src/index.css`, `components/*`, `lib/cards.tsx`, `pages/*`, `pages/console/*`, `client/index.html`, `client/public`. Status APPROVED as a description of shipped UI by instruction of the owner; the open items above are not approved changes.
