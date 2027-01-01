@@ -64,7 +64,7 @@ export interface PublicTeam {
 
 /**
  * شارةُ بطاقةٍ فاعلة — يحسبها السيرفر مرّةً وترسمها الشاشات الثلاث.
- * n: ثواني الوقت أو السرقة (سالبةٌ للمسروق منه) أو ما بقي من الدرع.
+ * n: ثواني الوقت أو السرقة (سالبةٌ للمسروق منه) أو ما بقي من السماح.
  * who: الطرفُ الآخر في السرقة أو المبارزة. mine/theirs: نتيجة المبارزة الحيّة.
  */
 export interface Effect {
@@ -124,7 +124,7 @@ export type CardId =
   | 'mirror';
 
 export interface CardEvent {
-  kind: 'hit' | 'blocked' | 'reflected' | 'duel';
+  kind: 'hit' | 'blocked' | 'parried' | 'reflected' | 'duel';
   card: CardId;
   by: string;
   on: string;
@@ -156,7 +156,7 @@ export interface Shop {
   pending: Partial<Record<CardId, boolean>>;
   chosen: Partial<Record<CardId, string[]>>;
   /** الخصوم مرتّبين بنقاط الفوز — above: أعلى منك (تجوز مبارزته) */
-  rivals: { id: string; name: string; score: number; above: boolean; dueled?: boolean }[];
+  rivals: { id: string; name: string; score: number; above: boolean; dueled?: boolean; struck?: boolean }[];
 }
 
 export interface RoomResult {
@@ -180,6 +180,13 @@ export interface FeedItem {
   right: number;
   wrong: number;
   reported: boolean;
+}
+
+export interface Pulse {
+  runMs: number;
+  afterMs: number;
+  rampMs: number;
+  extra: number;
 }
 
 export interface RoomState {
@@ -207,6 +214,7 @@ export interface RoomState {
   /** نبضاتُ الجولة: كم لاعباً يسكن فتنتهي، ومن سكن منهم بالترتيب */
   lives?: number;
   fallen?: string[];
+  pulse?: Pulse;
   teams: PublicTeam[];
 }
 
@@ -245,6 +253,7 @@ export interface TeamState {
   /** نبضاتُ الجولة ومن سكن منها */
   lives?: number;
   fallen?: string[];
+  pulse?: Pulse;
   /** صحيحاته المتتالية الآن */
   streak: number;
   flatlined: boolean;
@@ -294,4 +303,4 @@ export interface Bank {
   count: number;
 }
 
-export type Ack<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+export type Ack<T = object> = ({ ok: true } & T) | { ok: false; error: string; offline?: boolean };

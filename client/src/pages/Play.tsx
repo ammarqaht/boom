@@ -8,14 +8,17 @@ import {
   saveTeamSession as saveSession,
 } from '../lib/session';
 import {
+  Pace,
+  paceOf,
   projectRoom,
   projectTeam,
   roomTicking,
+  rushBegins,
   teamTicking,
-  useCountdown,
   useProjected,
 } from '../lib/clock';
 import type {
+  CardId,
   CardEvent,
   PublicTeam,
   Question,
@@ -24,47 +27,41 @@ import type {
   RoomState,
   TeamState,
 } from '../lib/types';
-import { CARD_GROUPS, CARD_LOOK, sparksWord } from '../lib/cards';
+import { CARD_LOOK, effectText } from '../lib/cards';
 import { EffectBadges } from '../components/effects';
 import { DuelFaceOff } from '../components/duel';
-import { LivesBar, livesFor, playersWord } from '../components/lives';
+import { LivesBar } from '../components/lives';
 import {
   Button,
   Card,
   ErrorNote,
-  Field,
   FormPage,
-  HomeLink,
   Input,
   Menu,
-  MuteButton,
   PulseMark,
   beatSeconds,
-  dangerLevel,
   Flag,
   formatTime,
-  stateStyle,
-  teamLevel,
   toast,
   useTheme,
   type MenuAction,
 } from '../components/ui';
+import { CardChip } from '../components/CardGlyph';
+import { HomeLink, PulseTabs } from '../components/pulse';
+import { CODE_LENGTH, CodeCells } from '../components/CodeCells';
+import { Lobby } from './play/Lobby';
+import { Monitor } from './play/Monitor';
+import { BreakTimer, PlayerCard } from './play/PlayerCard';
 import {
   ExitIcon,
   HistoryIcon,
-  CardsIcon,
   CheckIcon,
   CrownIcon,
-  DuelIcon,
-  FlatlineIcon,
-  HeartIcon,
-  HourglassIcon,
   OfflineIcon,
   ReviveIcon,
   SoundOffIcon,
   SoundOnIcon,
   SparkIcon,
-  TrophyIcon,
 } from '../components/icons';
 import {
   CommentCard,
@@ -75,10 +72,9 @@ import {
   Lane,
   PausedMark,
   ReviewList,
-  RollingNumber,
-  BeatTitle,
   Standings,
   TheEnd,
+  useReorderSlide,
 } from '../components/game';
 import { Shop, FreezeOverlay } from '../components/Shop';
 import { Tour, tourSeen, type TourStep } from '../components/Tour';
@@ -102,7 +98,7 @@ type ResultPayload = {
   questionId: string;
   answer: number;
   shielded?: boolean;
-  /* وكم بقي من الدرع بعد أن صدّ خطأً */
+  /* وكم بقي من السماح بعد أن غطّى خطأً */
   streaked?: boolean;
   shieldLeft?: number;
 };
@@ -143,6 +139,11 @@ export default function Play() {
   const [code, setCode] = useState(params.get('code')?.toUpperCase() ?? '');
   const [name, setName] = useState('');
   const [real, setReal] = useState('');
+  const [found, setFound] = useState('');
+  const [miss, setMiss] = useState('');
+  const codeField = useRef<HTMLInputElement>(null);
+  const nameField = useRef<HTMLInputElement>(null);
+  const realField = useRef<HTMLInputElement>(null);
   const [flash, setFlash] = useState<{ key: number; correct: boolean } | null>(null);
   // القفل مرتبط بمعرّف السؤال لا بقيمة منطقية:
   // وصول سؤال جديد يفكّه تلقائياً حتى لو ضاع ردّ السيرفر.
@@ -260,12 +261,12 @@ export default function Play() {
   }: ResultPayload) => {
     if (shielded) {
       const look = CARD_LOOK.shield;
-      toast('الدرع حفظ وقتك', {
+      toast('السماح حفظ وقتك', {
         tone: look.tone,
         icon: <look.Icon size={19} />,
         note: shieldLeft
           ? `بقي له ${countOf(shieldLeft, { one: 'خطأٌ واحد', two: 'خطآن', few: 'أخطاء', many: 'خطأً' })}`
-          : 'انكسر الدرع',
+          : 'انتهى السماح',
       });
     }
     setFlash({ key: Date.now(), correct: isCorrect });
@@ -284,6 +285,23 @@ export default function Play() {
     const timer = setTimeout(() => setReveal(null), REVEAL_MS);
     return () => clearTimeout(timer);
   }, [reveal]);
+
+  const wanted = !state && code.length === 4 ? code : '';
+  useEffect(() => {
+    setFound('');
+    setMiss('');
+    if (!wanted) return;
+    let live = true;
+    void ask<{ name: string }>('room:find', { code: wanted }).then((res) => {
+      if (!live || (!res.ok && res.offline)) return;
+      if (!res.ok) return setMiss(res.error);
+      setFound(res.name);
+      nameField.current?.focus({ preventScroll: true });
+    });
+    return () => {
+      live = false;
+    };
+  }, [wanted]);
 
   const join = async () => {
     setError('');
@@ -365,7 +383,7 @@ export default function Play() {
       return;
     }
     for (const notice of notices.slice(heard.current.count)) {
-      const look = notice.includes('صاعق') ? CARD_LOOK.revive : CARD_LOOK.mirror;
+      const look = notice.includes('الإنعاش') ? CARD_LOOK.revive : CARD_LOOK.mirror;
       toast(notice, { tone: look.tone, icon: <look.Icon size={19} /> });
     }
     heard.current.count = notices.length;
@@ -403,56 +421,78 @@ export default function Play() {
   }
 
   if (!state) {
+    const inside = found !== '' && code.length === CODE_LENGTH;
+    const waitingFor = !name.trim() ? nameField : !real.trim() ? realField : null;
     return (
       <FormPage title="انضمام لاعب">
-        <Card className="grid gap-4">
-          <Field label="رمز الغرفة">
+        <HomeLink />
+        <form
+          className="join"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (busy) return;
+            if (!inside) return codeField.current?.focus();
+            if (waitingFor) return waitingFor.current?.focus();
+            void join();
+          }}
+        >
+          {inside ? (
+            <button
+              type="button"
+              className="tap join-room thump"
+              aria-label={`غرفة ${found}، غيّر الرمز`}
+              onClick={() => {
+                setCode('');
+                window.setTimeout(() => codeField.current?.focus());
+              }}
+            >
+              <CheckIcon size={24} strokeWidth={3} className="shrink-0 text-safe" />
+              <b>{found}</b>
+              <span className="tnum" dir="ltr">
+                {code}
+              </span>
+            </button>
+          ) : (
+            <label className="join-code">
+              <span className="join-label">رمز الغرفة</span>
+              <CodeCells value={code} onType={setCode} field={codeField} wrong={miss !== ''} />
+              {miss && <b className="thump text-center text-danger">{miss}</b>}
+            </label>
+          )}
+          <label>
+            <span className="join-label">اسمك في اللعبة</span>
             <Input
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-              placeholder="A7K2"
-              maxLength={4}
-              autoCapitalize="characters"
-              className="tnum text-center text-3xl tracking-[0.4em]"
-            />
-          </Field>
-          {/*
-           * اسمان: المستعارُ يُلعب به ويراه الجميع، والحقيقيُّ للمنظّم وحده حتى
-           * يُكشف بعد الأوائل — فلا يعرف أحدٌ من يجمّده ومن يبارزه.
-           */}
-          <Field label="اسمك في اللعبة">
-            <Input
+              ref={nameField}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="الظلّ"
               maxLength={24}
+              enterKeyHint="next"
+              className="join-name"
             />
-          </Field>
-          <Field label="اسمك الحقيقي">
+          </label>
+          <label>
+            <span className="join-label">اسمك الحقيقي</span>
             <Input
+              ref={realField}
               value={real}
               onChange={(e) => setReal(e.target.value)}
               placeholder="محمد العتيبي"
               maxLength={20}
-              onKeyDown={(e) => e.key === 'Enter' && void join()}
+              enterKeyHint="go"
+              className="join-name"
             />
-          </Field>
+          </label>
           <ErrorNote>{error}</ErrorNote>
-          <Button
-            size="lg"
-            onClick={join}
-            disabled={busy || code.length < 4 || !name.trim() || !real.trim()}
-          >
+          <Button size="lg" type="submit" disabled={busy}>
             {busy ? 'جارٍ الانضمام…' : 'انضمّ'}
           </Button>
-          <HomeLink />
-        </Card>
+        </form>
       </FormPage>
     );
   }
 
   const actions: MenuAction[] = [
-    /* زرُّ الصوت في الترويسة، والترويسةُ لا تُرسم بين الجولتين — فله سطرٌ هنا */
     {
       label: muted ? 'تشغيل الصوت' : 'كتم الصوت',
       icon: muted ? <SoundOffIcon size={17} /> : <SoundOnIcon size={17} />,
@@ -478,9 +518,10 @@ export default function Play() {
   ];
 
   return (
-    <>
+    <Pace value={paceOf(liveRoom ?? shown ?? state)}>
       <TeamScreen
         state={shown ?? state}
+        room={room}
         teams={(liveRoom ?? room)?.teams ?? []}
         history={room?.history ?? []}
         cardEvents={room?.cardEvents ?? []}
@@ -503,7 +544,7 @@ export default function Play() {
           onClose={() => setShowHistory(false)}
         />
       )}
-    </>
+    </Pace>
   );
 }
 
@@ -524,8 +565,7 @@ function TopBar({
   volatile?: boolean;
 }) {
   return (
-    /* الترويسة على سطحٍ لا على الأرضية: أبيضُ في الفاتح وأسودُ في الغامق */
-    <header className="-mx-3.5 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-3.5">
+    <header className="flex h-14 shrink-0 items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-2.5">
         <PulseMark size={24} className="shrink-0 text-signal" />
         <div className="min-w-0">
@@ -566,16 +606,17 @@ function TopBar({
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2.5">
-        <MuteButton />
-        <Menu actions={actions} />
-      </div>
+      <Menu actions={actions} />
     </header>
   );
 }
 
+const OWN_CARDS = new Set<CardId>(['time', 'shield', 'revive', 'mirror']);
+const OWN_NOTICE = /^(وقتك الإضافي|السماح|الإنعاش|المضاعفة)/;
+
 function TeamScreen({
   state,
+  room,
   teams,
   history,
   cardEvents,
@@ -592,6 +633,7 @@ function TeamScreen({
   volatile: unsaved,
 }: {
   state: TeamState;
+  room: RoomState | null;
   teams: PublicTeam[];
   history: RoomResult[];
   cardEvents: CardEvent[];
@@ -608,15 +650,25 @@ function TeamScreen({
   restarting?: boolean;
   volatile?: boolean;
 }) {
-  const shown = useSmoothTime(state.timeMs, state.status === 'running' && !state.flatlined);
-  const level = dangerLevel(shown);
   const running = state.status === 'running' && !state.flatlined;
+  const pace = paceOf(state);
+  const shown = useSmoothTime(state.timeMs, running, pace);
+  const rushing = running && !state.waiting && rushBegins(state);
   const frozen = running && state.lockedMs > 0;
   const over = state.status === 'ended' || state.flatlined;
   const phase = useEndPhase(over);
   const dying = running && shown <= 5000;
 
-  useHeartbeat(shown, running);
+  useHeartbeat(shown, running, pace);
+  useEffect(() => {
+    if (rushing) {
+      toast('تسارع النبض', {
+        tone: 'danger',
+        icon: <PulseMark size={20} />,
+        note: 'وقتك ينقص أسرع',
+      });
+    }
+  }, [rushing]);
   useFlatlineSound(state.flatlined);
 
   /*
@@ -645,10 +697,11 @@ function TeamScreen({
   // انتهت اللعبة كلياً — الأوائل على المدرّج
   if (state.status === 'finished' && state.standings) {
     return frame(
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-5">
+      <div key="final" className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-5">
         {/* m-auto يوسّط اللوحة حين تقصر، ولا يقصّ أعلاها حين تطول */}
         <div className="m-auto w-full">
           {/* الكشفُ يصل الجوّالَ في لحظته على الشاشة: يرى كلٌّ من كان يبارزه */}
+          {state.teamsCount > 1 && <PlayerCard state={state} />}
           <Standings standings={state.standings} meId={state.id} names={unmask?.names} />
           <CommentCard onSend={(payload) => ask('feedback:comment', payload)} />
           <TheEnd
@@ -671,7 +724,13 @@ function TeamScreen({
    */
   if (state.waiting) {
     return frame(
-      <StandBy state={state} teams={teams} history={history} title="انتظر الجولة القادمة" />,
+      <StandBy
+        state={state}
+        room={room}
+        teams={teams}
+        history={history}
+        title="انتظر الجولة القادمة"
+      />,
     );
   }
 
@@ -684,13 +743,14 @@ function TeamScreen({
       (event) => event.kind === 'duel' && (event.by === state.name || event.on === state.name),
     );
     const notices = (state.notices ?? []).filter(
-      (notice) => myDuels.length === 0 || !notice.includes('بارز'),
+      (notice) => !OWN_NOTICE.test(notice) && (myDuels.length === 0 || !notice.includes('بارز')),
     );
+    const ready = (state.effects ?? [])
+      .filter((fx) => OWN_CARDS.has(fx.card))
+      .map((fx) => ({ id: fx.card, short: effectText(fx).short }));
+    if (state.doubled || state.shop.pending.double) ready.push({ id: 'double', short: '' });
     return frame(
       <>
-        <Centered>
-          <p className="font-medium text-muted">استعدّ…</p>
-        </Centered>
         <CountdownGate ms={state.countdownMs} on />
         {myDuels.length > 0 && (
           <div className="pointer-events-none fixed inset-x-0 top-[7vh] z-[70] mx-auto grid w-full max-w-md gap-2.5 px-4">
@@ -705,19 +765,23 @@ function TeamScreen({
             ))}
           </div>
         )}
-        {notices.length > 0 && (
-          <ul className="fixed inset-x-0 bottom-6 z-[70] mx-auto grid w-full max-w-md gap-2 px-4">
-            {notices.map((notice, i) => (
-              <li
-                key={i}
-                className="rise-in rounded-card bg-surface px-4 py-3 text-center text-[15px] font-black text-ink shadow-[inset_0_0_0_1px_var(--color-line-2),0_10px_30px_-12px_#000]"
-                style={{ animationDelay: `${i * 0.1}s` }}
-              >
-                {notice}
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="count-foot">
+          {ready.length > 0 && (
+            <div className="ready-row">
+              {ready.map(({ id, short }) => (
+                <span key={id} className="rise-in">
+                  <CardChip id={id} />
+                  {short && <b className="tnum">{short}</b>}
+                </span>
+              ))}
+            </div>
+          )}
+          {notices.map((notice, i) => (
+            <p key={i} className="rise-in" style={{ animationDelay: `${i * 0.1}s` }}>
+              {notice}
+            </p>
+          ))}
+        </div>
       </>,
     );
   }
@@ -726,6 +790,7 @@ function TeamScreen({
     return frame(
       <StandBy
         state={state}
+        room={room}
         teams={teams}
         history={history}
         paused={state.status === 'paused'}
@@ -750,18 +815,11 @@ function TeamScreen({
           tone={dead ? 'var(--color-danger)' : 'var(--color-safe)'}
           leaving={phase === 'leaving'}
         >
-          <div className="flex flex-col items-center gap-5 px-8">
-            <Lane
-              timeMs={state.timeMs}
-              flatlined={dead}
-              size="md"
-              className="h-14 w-full max-w-sm"
-            />
+          <div className="grid gap-6 text-center">
+            <Lane timeMs={state.timeMs} flatlined={dead} size="md" className="monitor-lane !h-24" />
             <p
-              className="thump text-4xl font-black"
-              style={{
-                color: dead ? 'var(--color-danger)' : 'var(--color-safe)',
-              }}
+              className="thump text-5xl font-black"
+              style={{ color: dead ? 'var(--color-danger)' : 'var(--color-safe)' }}
             >
               {dead ? 'توقف نبضك' : 'نبضك مستمر'}
             </p>
@@ -783,7 +841,7 @@ function TeamScreen({
   if (over) {
     /* بين الجولتين لا ترويسة: بطاقةُ اللاعب رأسُ الصفحة، وفيها خياراته */
     return (
-      <div className="relative flex h-full flex-col px-3.5 pb-4">
+      <div key="round-end" className="relative flex h-full flex-col px-3.5 pb-4">
         <RoundEnd
           state={state}
           teams={teams}
@@ -822,94 +880,53 @@ function TeamScreen({
       {flash && (
         <div
           key={flash.key}
-          className="flash pointer-events-none fixed inset-0 z-20"
-          style={{
-            backgroundColor: flash.correct ? 'var(--color-safe)' : 'var(--color-danger)',
-          }}
+          className={`flash answer-edge pointer-events-none fixed inset-0 z-20 ${
+            flash.correct ? 'is-right' : 'is-wrong'
+          }`}
           aria-hidden="true"
         />
       )}
-      {flash && (
-        <div
-          key={`n${flash.key}`}
-          className="float-up tnum pointer-events-none fixed inset-x-0 top-1/3 z-30 text-center text-5xl font-black"
-          style={{
-            color: flash.correct ? 'var(--color-safe)' : 'var(--color-danger)',
-          }}
-        >
-          {flash.correct ? `+${state.bonus}` : `−${state.penalty}`}
-        </div>
-      )}
 
-      {/*
-       * توازن الشاشة: المِرقاب أعلاها، والإجابات ملتصقةٌ بأسفلها حيث
-       * يقع الإبهام، والسؤال يأخذ كل ما بينهما فيستقرّ في بصر القارئ
-       * لا في أعلى الشاشة — ولا يبقى تحت البطاقات فراغ.
-       */}
-      <div className="flex min-h-0 flex-1 flex-col">
-        {/*
-         * المؤقّت فوق المجرى لا إلى جانبه: الرقم والمجرى شيءٌ واحد —
-         * كلاهما يقول ما بقي — فيُقرآن عموداً واحداً في وسط الشاشة، ولا
-         * يُشتّت البصرَ سطرٌ جانبيّ.
-         */}
-        <section className="shrink-0 pt-4 pb-3 text-center" style={stateStyle(level, shown)}>
-          {/*
-           * الرقم يكبر قليلاً مع الخطر لا بالحركة وحدها: المستوى الأحمر
-           * خبرٌ يُقرأ من بُعد، والعينُ في تلك اللحظة على الخيارات لا عليه.
-           */}
-          <div
-            className={`ink-state tnum leading-[0.85] font-black tracking-[-0.02em] transition-[font-size] duration-300 ${
-              dying ? 'beat-danger text-[86px]' : 'text-[78px]'
-            }`}
+      <Monitor
+        timeMs={state.timeMs}
+        shown={shown}
+        running
+        dying={dying}
+        note={
+          flash && (
+            <b
+              key={flash.key}
+              dir="ltr"
+              className={`monitor-jolt tnum ${flash.correct ? 'is-right' : 'is-wrong'}`}
+            >
+              {flash.correct ? `+${state.bonus}` : `−${state.penalty}`}
+            </b>
+          )
+        }
+      >
+        <StreakMeter streak={state.streak} />
+        <EffectBadges effects={state.effects} size="md" />
+      </Monitor>
+
+      <div className="ask">
+        {asking?.flag && <Flag key={asking.flag} code={asking.flag} className="h-[104px]" />}
+        <p key={asking?.id} className={`ask-q ${sizeOf(asking?.q)}`}>
+          {asking?.q}
+        </p>
+      </div>
+
+      <div className="ask-options">
+        {asking?.options.map((option, i) => (
+          <button
+            key={i}
+            onClick={() => onAnswer(i)}
+            disabled={locked || frozen || !!reveal}
+            style={{ '--opt': `var(--color-opt-${(i % 4) + 1})` } as CSSProperties}
+            className={`opt opt-mid ask-opt ${option.length > 24 ? 'is-long' : ''} ${mark(i)}`}
           >
-            {formatTime(shown)}
-          </div>
-          <p className="mt-2 text-[13px] font-medium text-muted">ثانية من نبضك</p>
-          <Lane timeMs={state.timeMs} running size="md" className="mt-2.5 h-14" />
-          <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5">
-            <StreakMeter streak={state.streak} />
-            <EffectBadges effects={state.effects} size="md" className="justify-center" />
-          </div>
-        </section>
-
-        {/*
-         * السؤال وخياراته كتلةٌ واحدة في وسط ما تبقّى من الشاشة: صندوق
-         * السؤال بقدر ثلاثة أسطر (يتمدّد للأطول ولا ينكمش للأقصر، فلا
-         * يقفز التخطيط بين سؤالٍ وآخر)، وتحته البطاقات الأربع.
-         */}
-        {/* pb يرفع الكتلة فوق المنتصف قليلاً: البصر يستقرّ أعلى من مركز الشاشة */}
-        <div className="flex min-h-0 flex-1 flex-col justify-center gap-2.5 pt-10 pb-8">
-          <div className="tile flex min-h-[7.5rem] shrink-0 flex-col items-center justify-center gap-3 px-4 py-4">
-            {/* سؤالُ العلم: العلمُ هو السؤال — كبيرٌ فوق نصّه */}
-            {asking?.flag && <Flag key={asking.flag} code={asking.flag} className="h-[92px]" />}
-            <p className="text-center text-[19px] leading-relaxed font-bold text-balance">
-              {asking?.q}
-            </p>
-          </div>
-
-          <div className="grid shrink-0 grid-cols-2 gap-2.5">
-            {asking?.options.map((option, i) => (
-              <button
-                key={i}
-                onClick={() => onAnswer(i)}
-                disabled={locked || frozen || !!reveal}
-                style={{ '--opt': `var(--color-opt-${(i % 4) + 1})` } as CSSProperties}
-                className={`opt min-h-[118px] px-3.5 py-3 text-[17px] leading-snug font-black ${mark(i)}`}
-              >
-                {option}
-                <span className="tnum absolute bottom-2 left-3 text-[13px] font-bold text-faint">
-                  {i + 1}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          {/* قاعدةُ اللعبة في سطر: من لم يقرأ الشرح يعرفها من أول إجابة */}
-          <p className="tnum shrink-0 text-center text-[12.5px] font-medium text-faint">
-            الصواب <b className="font-bold text-safe">+{state.bonus}</b> ثوانٍ · الخطأ{' '}
-            <b className="font-bold text-danger">−{state.penalty}</b> ثوانٍ
-          </p>
-        </div>
+            {option}
+          </button>
+        ))}
       </div>
 
       {/* التجميد يقفل الشاشة حتى ينقضي */}
@@ -919,32 +936,27 @@ function TeamScreen({
   );
 }
 
-/**
- * عدّادُ السلسلة: ثلاث نقاطٍ تمتلئ بالصحيحات المتتالية، فإذا امتلأت
- * كسب شرارة وعادت فارغة. يُرى بطرف العين فيُغري بالإصابة الثالثة —
- * والخطأُ يُفرغه فيُعرف ثمنُه.
- */
+const LONG_Q = 90;
+const SHORT_Q = 46;
+const sizeOf = (q = '') => (q.length > LONG_Q ? 'is-long' : q.length > SHORT_Q ? '' : 'is-short');
+
+const STREAK = 3;
+
 function StreakMeter({ streak }: { streak: number }) {
-  const filled = streak % 3;
+  const filled = streak % STREAK;
+  const paid = streak > 0 && filled === 0;
   return (
-    <span
-      title="ثلاث صحيحات متتالية = شرارة"
-      className="flex items-center gap-1 rounded-chip bg-surface-2 px-2.5 py-1 text-warn"
-    >
-      <SparkIcon size={13} />
-      {[0, 1, 2].map((i) => (
-        <i
-          key={i}
-          className={`size-2 rounded-full transition ${i < filled ? 'bg-warn' : 'bg-line-2'}`}
-          aria-hidden="true"
-        />
+    <span className="streak" aria-label={`${filled} من ${STREAK}`}>
+      {Array.from({ length: STREAK }, (_, i) => (
+        <i key={i} className={i < filled ? 'is-on' : ''} aria-hidden="true" />
       ))}
+      <SparkIcon key={paid ? streak : 'idle'} size={20} className={paid ? 'is-paid' : ''} />
     </span>
   );
 }
 
 /**
- * صاعقُ القلب حين يعمل: وميضٌ أحمر وقلبٌ ينبض وسط الشاشة لحظةً، فيعرف
+ * الإنعاشُ حين يعمل: وميضٌ أحمر وقلبٌ ينبض وسط الشاشة لحظةً، فيعرف
  * اللاعب أن نبضه عاد ولم تنتهِ جولته. ويُرسم مرّةً لكل صعقة (at).
  */
 function RevivePulse({ at }: { at: number | null }) {
@@ -971,98 +983,48 @@ function RevivePulse({ at }: { at: number | null }) {
   );
 }
 
-/**
- * نبض بقية اللاعبين بعد انتهاء الجولة: لا تكفي اللاعبَ معرفةُ عدّاده
- * وحده — فالنقاط لمن بقي وقته أطول. اسمٌ ووقتٌ على طرفي سطر، وتحتهما
- * مجراه. أما أثناء السؤال فلا مكان لها: النظر كله للسؤال.
- */
-/**
- * مشاهدةُ الجولة بعد السكون: لوحُ نبضات الجولة بأسماء من كسرها، ثم الصامدون
- * بعدّاداتهم تجري — الأطولُ نبضاً أولاً. والشاشةُ لا تُطفأ: ما زال في الجولة
- * ما يُرى.
- */
 function Spectate({ state, teams }: { state: TeamState; teams: PublicTeam[] }) {
-  const alive = teams.filter((t) => !t.flatlined && !t.waiting).sort((a, b) => b.timeMs - a.timeMs);
-  const lives = state.lives ?? 1;
-  const fallen = state.fallen ?? [];
+  const alive = teams.filter((t) => !t.flatlined && !t.waiting);
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-4 pb-2">
-      <section
-        className="hero-card shrink-0 px-5 py-4"
-        style={{ '--tone': 'var(--color-danger)' } as CSSProperties}
-      >
-        <div className="relative flex items-center gap-2.5">
-          <FlatlineIcon size={20} className="shrink-0 text-danger" />
-          <b className="flex-1 text-lg font-black">توقف نبضك</b>
-        </div>
-        {lives > 1 && (
-          <div className="relative mt-3.5">
-            <LivesBar lives={lives} fallen={fallen} size="md" names />
-          </div>
-        )}
-      </section>
-      <Pulses teams={alive} meId={state.id} title={`الصامدون (${alive.length})`} />
-    </div>
+    <>
+      <Monitor timeMs={0} flatlined>
+        <LivesBar lives={state.lives ?? 1} fallen={state.fallen ?? []} size="md" names />
+      </Monitor>
+      <h2 className="screen-title">توقف نبضك</h2>
+      <Pulses teams={alive} meId={state.id} />
+    </>
   );
 }
 
-function Pulses({
-  teams,
-  meId,
-  title = 'نبض اللاعبين',
-}: {
-  teams: PublicTeam[];
-  meId: string;
-  title?: string;
-}) {
-  if (teams.length < 1) return null;
-
-  /*
-   * أطولُ النبض أعلاه، ومن توقّف نبضُه آخرَهم: القائمةُ تصل بترتيب النقاط،
-   * فكان صاحبُ الدقيقة تحت صاحب الثواني الخمس — والعينُ تقرأ النبضَ لا النقاط.
-   */
+function Pulses({ teams, meId }: { teams: PublicTeam[]; meId: string }) {
+  const box = useRef<HTMLDivElement>(null);
   const byPulse = [...teams].sort(
     (a, b) => Number(a.flatlined) - Number(b.flatlined) || b.timeMs - a.timeMs,
   );
+  useReorderSlide(box, byPulse.map((team) => team.id).join());
+  if (teams.length < 1) return null;
 
   return (
-    <section className="mt-4 border-t border-line pt-3.5 pb-1">
-      <h3 className="mb-2.5 text-[11px] font-bold tracking-[0.14em] text-muted">{title}</h3>
-      <div className="grid gap-2">
-        {byPulse.map((team) => {
-          const mine = team.id === meId;
-          return (
-            <div
-              key={team.id}
-              style={stateStyle(teamLevel(team.timeMs, team.flatlined), team.timeMs)}
-              className={`px-3 py-2.5 ${
-                team.locked && !team.flatlined
-                  ? 'frosted'
-                  : mine
-                    ? 'rounded-card bg-surface shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-signal)_50%,transparent)]'
-                    : 'tile'
-              }`}
-            >
-              <div className="relative mb-1.5 flex items-baseline justify-between gap-3">
-                <span className="flex min-w-0 items-baseline gap-1.5">
-                  <b className="truncate text-[15px] font-black">{team.name}</b>
-                  {mine && <span className="shrink-0 text-[11px] font-bold text-signal">أنت</span>}
-                </span>
-                <span className="ink-state tnum shrink-0 text-[15px] font-black">
-                  {formatTime(team.timeMs)} ث
-                </span>
-              </div>
-              <Lane
-                timeMs={team.timeMs}
-                flatlined={team.flatlined}
-                size="sm"
-                className="relative h-7"
-              />
-            </div>
-          );
-        })}
-      </div>
-    </section>
+    <div ref={box} className="pulses">
+      {byPulse.map((team) => (
+        <div
+          key={team.id}
+          data-row={team.id}
+          className={`pulse-row ${team.id === meId ? 'is-me' : ''} ${
+            team.locked && !team.flatlined ? 'frosted' : ''
+          }`}
+        >
+          <b className="pulse-name">{team.name}</b>
+          <Lane
+            timeMs={team.timeMs}
+            flatlined={team.flatlined}
+            size="sm"
+            className="lane-bare h-9 min-w-0 flex-1"
+          />
+          <span className="tnum pulse-time">{formatTime(team.timeMs)}</span>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -1101,30 +1063,38 @@ function RoundEnd({
    * أعلى البطاقة إلى آخر صفّ.
    */
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-3.5 pb-4">
-      <PlayerCard state={state} actions={actions} live={live} restarting={restarting} />
+    <div className="-mx-3.5 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-3.5 pt-3.5 pb-4">
+      <PlayerCard
+        state={state}
+        menu={<Menu actions={actions} />}
+        live={live}
+        restarting={restarting}
+        note={roundNote(state)}
+        duels={state.roundDuels.map((duel) => ({
+          text: duelLine(duel),
+          mine: duel.mine,
+          theirs: duel.theirs,
+        }))}
+      />
       <BreakTimer ms={state.breakMs ?? 0} />
 
-      <div data-tour="tabs" className="grid shrink-0 grid-cols-3 gap-2 py-4">
-        <Tab on={tab === 'cards'} onClick={() => setTab('cards')}>
-          البطاقات
-        </Tab>
-        <Tab on={tab === 'ranking'} onClick={() => setTab('ranking')}>
-          الترتيب
-        </Tab>
-        <Tab on={tab === 'review'} onClick={() => setTab('review')}>
-          المراجعة <span className="tnum">{reviewCount}</span>
-        </Tab>
-      </div>
+      <PulseTabs
+        label="بين الجولتين"
+        value={tab}
+        onPick={setTab}
+        className="round-tabs"
+        tabs={[
+          { id: 'cards', label: 'البطاقات' },
+          { id: 'ranking', label: 'الترتيب' },
+          { id: 'review', label: 'المراجعة', count: `${state.correct}/${reviewCount}` },
+        ]}
+      />
 
-      <div>
+      <div className="round-body">
         {tab === 'ranking' ? (
           <Ranking teams={teams} meId={state.id} last={last} />
         ) : tab === 'cards' ? (
-          <>
-            <Shop shop={state.shop} />
-            <Pulses teams={teams} meId={state.id} />
-          </>
+          <Shop shop={state.shop} />
         ) : (
           <ReviewList review={state.review ?? []} reported={reported} onReport={onReport} />
         )}
@@ -1143,248 +1113,23 @@ function RoundEnd({
   );
 }
 
-/*
- * خطواتُ الجولة التعريفية — عنوانٌ وسطرٌ لكلٍّ منها، فتُقرأ في ثانيتين.
- */
 const TOUR: TourStep[] = [
-  { target: 'card', title: 'بطاقتك', body: 'نقاطك ومركزك وما كسبته في هذه الجولة.' },
   {
     target: 'score',
-    title: 'نقاط الفوز',
-    body: 'عليها الترتيب. تكسبها بالإجابة الصحيحة وبالصمود أطول من غيرك، ومن توقف نبضه لا يأخذ شيئاً.',
+    title: 'نقاطك',
+    body: 'عليها الترتيب: نقطة لكل إجابة صحيحة، وزيادة لمن بقي نبضه أطول.',
   },
   {
     target: 'sparks',
-    title: 'الشرارات',
-    body: 'عملة الشراء: ٣ لكل جولة تلعبها، و٢ لكل ٣ إجابات صحيحة متتالية.',
+    title: 'شراراتك',
+    body: 'تشتري بها البطاقات: ٣ لكل جولة، و٢ لكل ٣ إجابات صحيحة متتالية.',
   },
   {
     target: 'shop',
     title: 'البطاقات',
-    body: 'لمسة تشتري، ولمسة ثانية تتراجع، والضغط المطوّل يشرح البطاقة.',
+    body: 'لمسة تشتري، ولمسة ثانية تتراجع، والضغط المطوّل يشرح.',
   },
-  { target: 'tabs', title: 'الترتيب والمراجعة', body: 'شاهد مكانك بين اللاعبين، وراجع إجاباتك.' },
 ];
-
-/**
- * بطاقةُ اللاعب: اسمُه وحالُه، ومجموعُ نقاطه كبيراً وبجانبه ما كسبه في
- * الجولة صغيراً، ومركزُه وساماً في الجهة المقابلة، ثم شريطٌ واحد بشراراته
- * وإصاباته. سطحُها يتوهّج خفيفاً بلون مصيره، وخلفها مجرى نبضه — ساكناً لمن
- * توقّف وجارياً لمن صمد — فيُقرأ الحالُ قبل الرقم.
- *
- * والخياراتُ (السجلّ والصوت والخروج) في ركنها: الترويسةُ لا تُرسم بين
- * الجولتين، فالبطاقةُ هي رأسُ الصفحة.
- */
-function PlayerCard({
-  state,
-  actions,
-  live,
-  restarting,
-}: {
-  state: TeamState;
-  actions: MenuAction[];
-  live: boolean;
-  restarting?: boolean;
-}) {
-  const dead = state.flatlined;
-  const tone = dead ? 'var(--color-danger)' : 'var(--color-safe)';
-  const gained = state.roundPoints ?? 0;
-  const note = roundNote(state);
-
-  return (
-    <section
-      data-tour="card"
-      className="hero-card shrink-0 px-5 pt-4 pb-4"
-      style={{ '--tone': tone } as CSSProperties}
-    >
-      <span
-        className="pointer-events-none absolute inset-x-0 top-[30%] opacity-[0.16]"
-        aria-hidden="true"
-      >
-        <Lane
-          timeMs={state.timeMs}
-          flatlined={dead}
-          level={dead ? 'danger' : 'safe'}
-          size="md"
-          className="lane-bare h-16"
-        />
-      </span>
-
-      <div className="relative flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="truncate text-[22px] leading-tight font-black">{state.name}</h2>
-          {/* الانقطاع يُقال صراحةً: شاشةٌ مقطوعة تبدو سليمة، وشراؤها يذهب سُدىً */}
-          {!live ? (
-            <span className="mt-1 flex items-center gap-1.5 text-[12px] font-bold text-danger">
-              <OfflineIcon size={12} />
-              {restarting ? 'السيرفر يتجدّد، ثوانٍ ونعود' : 'انقطع الاتصال، يُعاد الوصل'}
-            </span>
-          ) : (
-            <span
-              className="mt-1 flex items-center gap-1.5 text-[12px] font-bold"
-              style={{ color: tone }}
-            >
-              <i
-                className="size-1.5 rounded-full"
-                style={{ background: tone }}
-                aria-hidden="true"
-              />
-              {dead ? 'توقف نبضك' : 'صمدت'}
-            </span>
-          )}
-        </div>
-        <Menu actions={actions} />
-      </div>
-
-      <div className="relative mt-4 flex items-end justify-between gap-3">
-        <div data-tour="score" className="flex items-end gap-2.5">
-          <RollingNumber
-            value={state.score}
-            className="tnum text-[76px] leading-[0.82] font-black text-signal"
-          />
-          {/* ما كسبه في الجولة — والصفرُ لا يُكتب: لا خبرَ فيه */}
-          {gained !== 0 && (
-            <span
-              className={`tnum pb-1.5 text-lg font-black ${gained < 0 ? 'text-danger' : 'text-safe'}`}
-            >
-              {gained > 0 ? `+${gained}` : `−${-gained}`}
-            </span>
-          )}
-        </div>
-        {state.teamsCount > 1 && <RankMedal rank={state.rank} of={state.teamsCount} />}
-      </div>
-
-      {(note || state.roundDuels.length > 0) && (
-        <div className="relative mt-3 grid gap-1">
-          {note && <p className="tnum text-[12px] font-black text-gold">{note}</p>}
-          {/* المبارزة تُحسم هنا: من أصاب أكثر، وكم سُرق */}
-          {state.roundDuels.map((duel, i) => (
-            <p key={i} className="flex items-center gap-1.5 text-[12.5px] font-bold text-ink-2">
-              <DuelIcon size={13} className="shrink-0 text-danger" />
-              <span className="min-w-0 flex-1 truncate">{duelLine(duel)}</span>
-              <span className="tnum shrink-0 text-muted">
-                {duel.mine}:{duel.theirs}
-              </span>
-            </p>
-          ))}
-        </div>
-      )}
-
-      {/*
-       * شريطٌ واحد بخانتين متساويتين، لكلٍّ أيقونتُه ورقمُه وكلمتُه في سطر،
-       * على سطحٍ مصمت يُقرأ فوق التوهّج — لا حبّتان طافيتان بلا محاذاة.
-       */}
-      <div className="relative mt-4 grid grid-cols-2 overflow-hidden rounded-[16px] bg-ground/25 shadow-[inset_0_0_0_1px_var(--color-line)]">
-        <div data-tour="sparks" className="flex items-center justify-center gap-2 py-3">
-          <SparkIcon size={18} className="shrink-0 text-warn" />
-          <b className="tnum text-[22px] leading-none font-black text-warn">{state.sparks}</b>
-          <span className="text-[12.5px] font-bold text-muted">{sparksWord(state.sparks)}</span>
-          {(state.roundSparks ?? 0) > 0 && (
-            <span className="tnum rounded-full bg-warn/15 px-1.5 py-px text-[11px] font-black text-warn">
-              +{state.roundSparks}
-            </span>
-          )}
-        </div>
-        <div className="flex items-center justify-center gap-2 border-r border-line py-3">
-          <CheckIcon size={17} strokeWidth={3} className="shrink-0 text-safe" />
-          <b className="tnum text-[22px] leading-none font-black">
-            {state.correct}/{state.answered}
-          </b>
-          <span className="text-[12.5px] font-bold text-muted">صحيحة</span>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/**
- * وسامُ المركز: الأول ذهبيٌّ بتاج، والثاني فضّي، والثالث برونزي، ومن بعدهم
- * بلون الإشارة. رقمٌ كبير في وسطه ومن كم تحته — يُقرأ بنظرة كما يُقرأ المجموع.
- */
-function RankMedal({ rank, of }: { rank: number; of: number }) {
-  const color =
-    rank === 1
-      ? 'var(--color-gold)'
-      : rank === 2
-        ? '#c3ccd6'
-        : rank === 3
-          ? '#d08a52'
-          : 'var(--color-signal)';
-  return (
-    <div
-      className="flex w-[76px] shrink-0 flex-col items-center rounded-[18px] px-2 pt-1.5 pb-2"
-      style={{
-        background: `linear-gradient(180deg, color-mix(in srgb, ${color} 20%, transparent), color-mix(in srgb, ${color} 6%, transparent))`,
-        boxShadow: `inset 0 0 0 1.5px color-mix(in srgb, ${color} 50%, transparent)`,
-      }}
-      aria-label={`المركز ${rank} من ${of}`}
-    >
-      {rank === 1 ? (
-        <CrownIcon size={16} style={{ color }} />
-      ) : (
-        <span className="text-[10.5px] font-bold text-muted">المركز</span>
-      )}
-      <b className="tnum text-[34px] leading-none font-black" style={{ color }}>
-        {rank}
-      </b>
-      <span className="tnum mt-0.5 text-[11px] font-bold text-muted">من {of}</span>
-    </div>
-  );
-}
-
-/**
- * وقتُ الشراء: كبسولةٌ تحت بطاقة اللاعب، فيها الثواني الباقية رقماً كبيراً
- * وشريطٌ رفيعٌ ينحسر معها. هادئةٌ بلون الإشارة، ثم كهرمانيّة في العشر
- * الأخيرة، ثم حمراءُ في الخمس — فيُحسّ الاستعجال قبل أن يُقرأ الرقم.
- * فإذا انقضت قالت إن المتجر أُغلق حتى تبدأ الجولة.
- */
-const BREAK_TOTAL_MS = 90000;
-
-function BreakTimer({ ms }: { ms: number }) {
-  const left = useCountdown(ms);
-  const secs = Math.ceil(left / 1000);
-  const color =
-    left === 0
-      ? 'var(--color-muted)'
-      : secs <= 5
-        ? 'var(--color-danger)'
-        : secs <= 10
-          ? 'var(--color-warn)'
-          : 'var(--color-signal)';
-  const share = Math.min(1, left / BREAK_TOTAL_MS);
-
-  return (
-    <div
-      className="relative mt-3 shrink-0 overflow-hidden rounded-[18px] bg-surface px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-line)]"
-      style={{ '--c': color } as CSSProperties}
-    >
-      <div className="flex items-center gap-3">
-        <span
-          className="flex size-9 shrink-0 items-center justify-center rounded-[12px]"
-          style={{ color: 'var(--c)', background: 'color-mix(in srgb, var(--c) 15%, transparent)' }}
-        >
-          <HourglassIcon size={18} />
-        </span>
-        <span className="min-w-0 flex-1 text-[14px] font-bold text-ink-2">
-          {left > 0 ? 'وقت الشراء' : 'انتهى وقت الشراء، الجولة تبدأ قريباً'}
-        </span>
-        {left > 0 && (
-          <b className="tnum text-[26px] leading-none font-black" style={{ color: 'var(--c)' }}>
-            {secs}
-            <span className="mr-0.5 text-[13px] font-bold text-muted">ث</span>
-          </b>
-        )}
-      </div>
-      {/* الشريطُ ينحسر من اليسار إلى اليمين، كما تُقرأ الثواني تنقص */}
-      <span className="absolute inset-x-0 bottom-0 h-[3px] bg-line" aria-hidden="true">
-        <span
-          className="absolute inset-y-0 right-0 transition-[width] duration-200 ease-linear"
-          style={{ width: `${share * 100}%`, background: 'var(--c)' }}
-        />
-      </span>
-    </div>
-  );
-}
 
 /* ما سُرق في المبارزة: «نقطة» و«نقطتين» و«٧ نقاط» */
 const STOLEN = { one: 'نقطة', two: 'نقطتين', few: 'نقاط', many: 'نقطة' };
@@ -1400,126 +1145,63 @@ function duelLine(duel: TeamState['roundDuels'][number]) {
   return `صددتَ مبارزة ${duel.rival}`;
 }
 
-/**
- * شاشة الانتظار وبين الجولات: الشاشة لا تُترك فارغة.
- * قراءة لحال اللاعب، ثم سجلّ جولاته أو تذكير بالقواعد في الجولة الأولى.
- */
 function StandBy({
   state,
+  room,
   teams,
   history,
   title,
   paused,
 }: {
   state: TeamState;
+  room: RoomState | null;
   teams: PublicTeam[];
   history: RoomResult[];
   title: string;
-  /** الجولة موقوفة: العلامة تتصدّر منتصف الشاشة والسجلّ يتنحّى */
   paused?: boolean;
 }) {
-  /*
-   * قبل أول جولة لا رقمَ يُقرأ: الأرقام كلها أصفار، والعدّادات كلها ثلاثون.
-   * فالانتظارُ وقتُ تعلّم — كيف تكسب، وبماذا تشتري، وماذا تشتري.
-   */
-  if (!paused && history.length === 0) {
-    return <LobbyGuide state={state} teams={teams} title={title} />;
-  }
-
-  const mine = history
-    .map((round) => ({
-      round: round.round,
-      award: round.awards.find((a) => a.teamId === state.id),
-    }))
-    .filter((r) => r.award)
-    .reverse();
-
-  /* كل ما اشتراه للجولة القادمة — لا الوقتُ والمضاعفة وحدهما */
-  const ready = state.shop.cards
-    .filter((c) => state.shop.pending[c.id])
-    .map((c) => c.name)
-    .join(' + ');
-
-  const readout = (
-    <div className="grid grid-cols-2 gap-2">
-      <Readout
-        value={String(state.score)}
-        label={state.teamsCount > 1 ? `نقاط الفوز · المركز ${state.rank}` : 'نقاط الفوز'}
-        signal
-      />
-      <Readout value={String(state.sparks)} label={sparksWord(state.sparks)} spark />
-      <Readout value={formatTime(state.timeMs)} label="ثانية جاهزة" />
-      <Readout value={String(state.correct)} label="إجابة صحيحة" />
-    </div>
-  );
-
-  // الإيقاف: العلامة في منتصف الشاشة، والمجرى فوقها لا يزال يجري
   if (paused) {
     return (
       <>
-        <section className="shrink-0 pt-5" style={stateStyle('safe', state.timeMs)}>
-          <Lane timeMs={state.timeMs} size="md" className="h-14" />
-        </section>
-        <div className="flex flex-1 items-center justify-center py-8">
+        <Monitor timeMs={state.timeMs} />
+        <div className="flex flex-1 items-center justify-center pb-16">
           <PausedMark />
         </div>
-        <div className="shrink-0 pb-1">{readout}</div>
       </>
     );
   }
 
+  if (history.length === 0 && !state.waiting) {
+    return <Lobby state={state} teams={teams} room={room} title={title} />;
+  }
+
+  const ready = state.shop.cards.filter((card) => state.shop.pending[card.id]);
+  const playing = teams.filter((team) => !team.waiting);
+
   return (
-    <>
-      <section className="shrink-0 pt-5" style={stateStyle('safe', state.timeMs)}>
-        <div className="mb-3 flex items-center gap-2.5">
-          <i className="blink size-2 rounded-full bg-signal" aria-hidden="true" />
-          <h2 className="text-lg font-black">{title}</h2>
+    <div className="-mx-3.5 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-3.5 pb-4">
+      <Monitor timeMs={state.timeMs} />
+      <h2 className="screen-title">{title}</h2>
+      {ready.length > 0 && (
+        <div className="ready-row">
+          {ready.map((card) => (
+            <span key={card.id}>
+              <CardChip id={card.id} />
+            </span>
+          ))}
         </div>
-        <Lane timeMs={state.timeMs} size="md" className="h-14" />
-        <div className="mt-3.5">{readout}</div>
-      </section>
-
-      <div className="mt-5 flex-1 overflow-y-auto">
-        {mine.length > 0 ? (
-          <>
-            <h3 className="mb-2 text-xs font-bold tracking-[0.14em] text-muted">سجلّ جولاتك</h3>
-            <div className="grid">
-              {mine.map(({ round, award }) => (
-                <div
-                  key={round}
-                  className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-3 border-b border-line py-2.5 last:border-0"
-                >
-                  <span className="tnum w-6 text-center font-light text-faint">{round}</span>
-                  <span className={`text-sm ${award!.flatlined ? 'text-danger' : 'text-muted'}`}>
-                    {award!.flatlined
-                      ? award!.dropped
-                        ? 'انقطع اتصالك'
-                        : 'توقف نبضك'
-                      : `صمدت ${formatTime(award!.timeMs)} ث`}
-                  </span>
-                  <span className="tnum font-black text-signal">+{award!.points}</span>
-                </div>
-              ))}
-            </div>
-          </>
-        ) : null}
-
-        {history.length > 0 && (
+      )}
+      {state.waiting ? (
+        <Pulses teams={playing} meId={state.id} />
+      ) : (
+        <>
+          <PlayerCard state={state} />
           <div className="mt-4">
-            <h3 className="mb-2 text-xs font-bold tracking-[0.14em] text-muted">الترتيب</h3>
             <Ranking teams={teams} meId={state.id} />
           </div>
-        )}
-
-        <Pulses teams={teams} meId={state.id} />
-      </div>
-
-      {ready && (
-        <p className="shrink-0 pt-3 text-center text-xs font-medium text-muted">
-          جاهزٌ لجولتك القادمة: <b className="text-signal">{ready}</b>
-        </p>
+        </>
       )}
-    </>
+    </div>
   );
 }
 
@@ -1540,319 +1222,6 @@ function roundNote(state: TeamState) {
   return undefined;
 }
 
-/**
- * شاشةُ الانتظار قبل أول جولة: ثلاثةُ مفاتيح للعبة في ثلاث بطاقات —
- * نقاطُ الفوز (بلون الإشارة) والشرارات (بلون البرق) والبطاقات (شريطٌ
- * يُسحب بألوانها). كلُّ قاعدةٍ سطرٌ ونتيجتُه في قرصٍ على طرفه، فتُقرأ
- * القاعدةُ بالعين قبل الكلمات. وتحتها من انضمّ — يتكاثرون والقاعةُ تمتلئ.
- */
-function LobbyGuide({
-  state,
-  teams,
-  title,
-}: {
-  state: TeamState;
-  teams: PublicTeam[];
-  title: string;
-}) {
-  const byId = new Map(state.shop.cards.map((c) => [c.id, c]));
-  const order = CARD_GROUPS.flatMap((g) => g.cards);
-  const cards = order
-    .map((id) => byId.get(id))
-    .filter((c) => !!c)
-    .sort((a, b) => b.price - a.price || order.indexOf(a.id) - order.indexOf(b.id));
-  const others = teams.filter((t) => t.id !== state.id);
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-5 pb-2">
-      <div className="mb-4 flex shrink-0 items-center gap-2.5">
-        <i className="blink size-2 rounded-full bg-signal" aria-hidden="true" />
-        <h2 className="flex-1 text-lg font-black">{title}</h2>
-      </div>
-
-      <GuideTitle />
-
-      <section className="guide-card" style={{ '--g': 'var(--color-signal)' } as CSSProperties}>
-        <GuideHead icon={<TrophyIcon size={20} />} title="نقاط الفوز" />
-        <GuideRule
-          icon={<CheckIcon size={15} strokeWidth={3} />}
-          text="كل إجابة صحيحة"
-          value="+١"
-        />
-        <GuideRule icon={<HeartIcon size={15} />} text="اصمد أطول من غيرك" value="حتى +٥" />
-        <GuideRule icon={<FlatlineIcon size={15} />} text="إن توقف نبضك" value="٠" dim />
-      </section>
-
-      <section className="guide-card mt-3" style={{ '--g': 'var(--color-warn)' } as CSSProperties}>
-        <GuideHead icon={<SparkIcon size={20} />} title="الشرارات" />
-        <GuideRule icon={<PulseMark size={15} />} text="كل جولة تلعبها" value="⚡٣" />
-        <GuideRule
-          icon={
-            <span className="flex gap-0.5" aria-hidden="true">
-              {[0, 1, 2].map((i) => (
-                <i key={i} className="size-1.5 rounded-full bg-[var(--g)]" />
-              ))}
-            </span>
-          }
-          text="٣ إجابات صحيحة متتالية"
-          value="⚡٢"
-        />
-      </section>
-
-      <section className="guide-card mt-3" style={{ '--g': 'var(--color-safe)' } as CSSProperties}>
-        <GuideHead icon={<CardsIcon size={20} />} title="البطاقات" />
-        <CardStrip count={cards.length}>
-          {cards.map((card) => {
-            const look = CARD_LOOK[card.id];
-            return (
-              <div
-                key={card.id}
-                data-strip-card
-                className="shop-tile flex w-[64%] max-w-[230px] shrink-0 snap-start flex-col gap-1.5 p-3.5"
-                style={{ '--c': look.color } as CSSProperties}
-              >
-                <look.Icon
-                  size={64}
-                  className="pointer-events-none absolute -bottom-3 -left-3 -rotate-12 opacity-[0.12]"
-                  style={{ color: 'var(--c)' }}
-                />
-                <span className="flex items-center justify-between">
-                  <span
-                    className="flex size-8 items-center justify-center rounded-[10px]"
-                    style={{
-                      color: 'var(--c)',
-                      background: 'color-mix(in srgb, var(--c) 18%, transparent)',
-                    }}
-                  >
-                    <look.Icon size={17} />
-                  </span>
-                  <span
-                    className="tnum flex items-center gap-0.5 text-[13px] font-black"
-                    style={{ color: 'var(--c)' }}
-                  >
-                    <SparkIcon size={11} />
-                    {card.price}
-                  </span>
-                </span>
-                <b className="relative text-[14px] font-black">{card.name}</b>
-                <span className="relative text-[12.5px] leading-snug text-ink-2">
-                  {look.effect}
-                </span>
-              </div>
-            );
-          })}
-        </CardStrip>
-      </section>
-
-      <RoundEndsCard players={teams.filter((t) => !t.waiting).length} />
-
-      {others.length > 0 && (
-        <section className="mt-5 shrink-0">
-          <h3 className="mb-2 text-[11px] font-bold tracking-[0.14em] text-muted">في القاعة</h3>
-          <div className="flex flex-wrap gap-1.5">
-            {others.map((t) => (
-              <span
-                key={t.id}
-                className="rise-in rounded-full bg-surface-2 px-3 py-1 text-[13px] font-bold"
-              >
-                {t.name}
-              </span>
-            ))}
-          </div>
-        </section>
-      )}
-    </div>
-  );
-}
-
-/**
- * «متى تنتهي الجولة؟» — سؤالٌ وجوابُه صورة: مربّعاتُ نبضات الجولة كما
- * ستراها في ترويستك، وتحتها الجملة بالعدد كما هو الآن. والعددُ يتبع
- * القاعة: ثُمنُ من انضمّ، فإن كانوا ثمانيةً فأقلّ فهو أوّلُ من يتوقّف.
- */
-function RoundEndsCard({ players }: { players: number }) {
-  const lives = livesFor(players);
-  return (
-    <section
-      className="guide-card mt-3 flex items-center gap-3 !pb-3.5"
-      style={{ '--g': 'var(--color-signal)' } as CSSProperties}
-    >
-      <div className="min-w-0 flex-1">
-        <b className="block text-[15px] font-black">متى تنتهي الجولة؟</b>
-        <span className="tnum mt-0.5 block text-[13.5px] font-bold text-ink-2">
-          {lives === 1 ? 'إذا توقف نبض أول لاعب' : `إذا توقف نبض ${playersWord(lives)}`}
-        </span>
-      </div>
-      <LivesBar lives={lives} fallen={[]} size="sm" className="shrink-0" />
-    </section>
-  );
-}
-
-/**
- * عنوانُ التوجيهات: نبضتان على طرفيه تخفقان نحو الكلمة — لافتةٌ من جنس
- * اللعبة لا خطٌّ فاصل. والطرفُ الأيسر مرآةُ الأيمن.
- */
-function GuideTitle() {
-  return <BeatTitle className="mb-3 text-[13px]">توجيهات اللعبة</BeatTitle>;
-}
-
-/**
- * شريطُ البطاقات يُسحب أفقياً بلا شريط تمرير: البطاقةُ أعرضُ من نصف الشاشة
- * فتطلّ التاليةُ من الطرف — وهو ما يقول «اسحب» بلا كلمة — والأولى مبتعدةٌ
- * عن الحافّة بقدر هامش البطاقة. وتحته نقاطٌ تتبع موضعك في الشريط.
- */
-function CardStrip({ count, children }: { count: number; children: React.ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState(0);
-  const onScroll = () => {
-    const el = box.current;
-    const card = el?.querySelector<HTMLElement>('[data-strip-card]');
-    if (!el || !card) return;
-    /* البطاقةُ الأخيرة لا تبلغ أوّل الشريط: فبلوغُ آخره هو موضعُها */
-    const end = Math.abs(el.scrollLeft) >= el.scrollWidth - el.clientWidth - 4;
-    setAt(
-      end
-        ? count - 1
-        : Math.min(count - 1, Math.round(Math.abs(el.scrollLeft) / (card.offsetWidth + 10))),
-    );
-  };
-  const go = (i: number) => {
-    const cards = box.current?.querySelectorAll<HTMLElement>('[data-strip-card]');
-    cards?.[i]?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
-    setAt(i);
-  };
-  return (
-    <>
-      <div
-        ref={box}
-        onScroll={onScroll}
-        className="-mx-4 mt-1 flex scroll-px-4 snap-x snap-mandatory gap-2.5 no-scrollbar overflow-x-auto px-4 pb-1"
-      >
-        {children}
-      </div>
-      <div className="flex justify-center gap-0.5 pt-1.5 pb-0.5">
-        {Array.from({ length: count }, (_, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => go(i)}
-            aria-label={`البطاقة ${i + 1}`}
-            className="flex h-6 items-center px-1"
-          >
-            <i
-              className={`block h-1.5 rounded-full transition-all ${i === at ? 'w-4 bg-[var(--g)]' : 'w-1.5 bg-line-2'}`}
-            />
-          </button>
-        ))}
-      </div>
-    </>
-  );
-}
-
-function GuideHead({ icon, title }: { icon: React.ReactNode; title: string }) {
-  return (
-    <div className="mb-2 flex items-center gap-2.5">
-      <span
-        className="flex size-9 items-center justify-center rounded-[12px]"
-        style={{ color: 'var(--g)', background: 'color-mix(in srgb, var(--g) 16%, transparent)' }}
-      >
-        {icon}
-      </span>
-      <b className="flex-1 text-[17px] font-black">{title}</b>
-    </div>
-  );
-}
-
-function GuideRule({
-  icon,
-  text,
-  value,
-  dim,
-}: {
-  icon: React.ReactNode;
-  text: string;
-  value: string;
-  dim?: boolean;
-}) {
-  return (
-    <div className="flex items-center gap-3 border-t border-line py-2.5">
-      <span className="flex w-6 justify-center text-muted">{icon}</span>
-      <span className="flex-1 text-[14px] font-bold text-ink-2">{text}</span>
-      <span
-        className="tnum min-w-12 rounded-full px-2.5 py-1 text-center text-[14px] font-black"
-        style={
-          dim
-            ? { color: 'var(--color-muted)', background: 'var(--color-surface-2)' }
-            : { color: 'var(--g)', background: 'color-mix(in srgb, var(--g) 14%, transparent)' }
-        }
-      >
-        {value}
-      </span>
-    </div>
-  );
-}
-
-function Readout({
-  value,
-  label,
-  signal,
-  danger,
-  spark,
-  note,
-}: {
-  value: string;
-  label: string;
-  signal?: boolean;
-  danger?: boolean;
-  /** بلون الشرارة — عملة الشراء */
-  spark?: boolean;
-  /** سطرٌ يشرح الرقم — كمعادلة المضاعفة تحت نقاط الجولة */
-  note?: string;
-}) {
-  return (
-    <div className="tile px-3.5 py-3">
-      <div
-        className={`tnum flex items-center gap-1 text-2xl leading-none font-black ${
-          danger ? 'text-danger' : signal ? 'text-signal' : spark ? 'text-warn' : ''
-        }`}
-      >
-        {spark && <SparkIcon size={18} />}
-        {value}
-      </div>
-      <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="text-[11px] font-medium text-muted">{label}</span>
-        {note && <span className="tnum text-[11px] font-black text-gold">{note}</span>}
-      </div>
-    </div>
-  );
-}
-
-function Tab({
-  on,
-  onClick,
-  disabled,
-  children,
-}: {
-  on: boolean;
-  onClick: () => void;
-  disabled?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`rounded-chip py-2.5 text-center text-[15px] font-black transition disabled:opacity-40 ${
-        on
-          ? 'bg-signal-2 text-signal shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-signal)_45%,transparent)]'
-          : 'text-muted shadow-[inset_0_0_0_1px_var(--color-line)]'
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
 function Centered({ children }: { children: React.ReactNode }) {
   return <div className="flex flex-1 items-center justify-center px-6">{children}</div>;
 }
@@ -1861,9 +1230,11 @@ function Centered({ children }: { children: React.ReactNode }) {
  * السيرفر يبثّ كل 250 مللي — نُكمل بينها محلياً حتى يبدو العداد سلساً،
  * مع تصحيح فوري كلما وصلت قيمة جديدة من السيرفر.
  */
-function useSmoothTime(serverMs: number, running: boolean) {
+function useSmoothTime(serverMs: number, running: boolean, pace: number) {
   const [shown, setShown] = useState(serverMs);
   const anchor = useRef({ ms: serverMs, at: performance.now() });
+  const speed = useRef(pace);
+  speed.current = pace;
 
   useEffect(() => {
     anchor.current = { ms: serverMs, at: performance.now() };
@@ -1876,7 +1247,7 @@ function useSmoothTime(serverMs: number, running: boolean) {
     // والمجرى يتولّى سلاسته بنفسه على مستوى الإطار
     const loop = () => {
       const { ms, at } = anchor.current;
-      const next = Math.max(0, ms - (performance.now() - at));
+      const next = Math.max(0, ms - (performance.now() - at) * speed.current);
       setShown((prev) => (Math.round(prev / 100) === Math.round(next / 100) ? prev : next));
       frame = requestAnimationFrame(loop);
     };
@@ -1889,17 +1260,17 @@ function useSmoothTime(serverMs: number, running: boolean) {
 }
 
 /** نبضة مسموعة تتبع الإيقاع نفسه الذي يجري به المخطّط */
-function useHeartbeat(shown: number, running: boolean) {
+function useHeartbeat(shown: number, running: boolean, pace: number) {
   const last = useRef(0);
   useEffect(() => {
     if (!running) return;
-    const interval = beatSeconds(shown) * 1000;
+    const interval = (beatSeconds(shown) * 1000) / pace;
     const now = performance.now();
     if (now - last.current >= interval) {
       last.current = now;
       playBeat();
     }
-  }, [shown, running]);
+  }, [shown, running, pace]);
 }
 
 /** ثلاث مراحل بعد انتهاء الجولة: الستارة تُطبق، ثم تُقصّ وتنفرج، ثم النتيجة */
@@ -1992,31 +1363,31 @@ function Ranking({
     .sort((a, b) => b.score - a.score || (b.totalCorrect ?? 0) - (a.totalCorrect ?? 0));
   if (sorted.length === 0) return null;
   return (
-    <section className="grid gap-1.5">
+    <section className="pulses">
       {sorted.map((team, i) => {
         const mine = team.id === meId;
         const rank = team.rank ?? i + 1;
         const gained = last?.awards.find((a) => a.teamId === team.id)?.points;
         return (
-          <div
-            key={team.id}
-            className={`grid grid-cols-[28px_minmax(0,1fr)_auto_auto] items-center gap-2.5 px-3 py-2.5 ${
-              mine
-                ? 'rounded-card bg-surface shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-signal)_50%,transparent)]'
-                : 'tile'
-            }`}
-          >
-            <span
-              className={`tnum text-center text-lg ${rank === 1 ? 'font-black text-gold' : 'font-light text-faint'}`}
-            >
-              {rank}
+          <div key={team.id} className={`pulse-row rank-row ${mine ? 'is-me' : ''}`}>
+            <span className={`tnum rank-n ${rank === 1 ? 'is-first' : ''}`}>
+              {rank === 1 ? <CrownIcon size={20} /> : rank}
             </span>
-            <span className="flex min-w-0 items-baseline gap-1.5">
-              <b className="truncate text-[15px] font-black">{team.name}</b>
-              {mine && <span className="shrink-0 text-[11px] font-bold text-signal">أنت</span>}
+            <b className="pulse-name">{team.name}</b>
+            {last ? (
+              <Lane
+                timeMs={team.timeMs}
+                flatlined={team.flatlined}
+                size="sm"
+                className="lane-bare h-8 min-w-0 flex-1"
+              />
+            ) : (
+              <span className="flex-1" />
+            )}
+            <span dir="ltr" className="tnum rank-plus">
+              {gained ? `+${gained}` : ''}
             </span>
-            <span className="tnum text-xs font-bold text-safe">{gained ? `+${gained}` : ''}</span>
-            <b className="tnum min-w-8 text-left text-lg font-black text-signal">{team.score}</b>
+            <b className="tnum rank-score">{team.score}</b>
           </div>
         );
       })}

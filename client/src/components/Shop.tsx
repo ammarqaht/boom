@@ -12,6 +12,7 @@ import type { CardId, Shop as ShopData } from '../lib/types';
 import { ask } from '../lib/socket';
 import { toast } from './ui';
 import { CheckIcon, RestoreIcon, SnowflakeIcon, SparkIcon } from './icons';
+import { CardChip, CardGlyph } from './CardGlyph';
 import { ATTACK_DONE, CARD_LOOK, sparksWord } from '../lib/cards';
 
 /**
@@ -83,7 +84,7 @@ export function Shop({ shop }: { shop: ShopData }) {
   const byId = new Map(shop.cards.map((c) => [c.id, c]));
   /* الصفوف على الزمر: دعمٌ ثم هجومٌ ثم دفاع — ثلاثةٌ وثلاثةٌ واثنتان */
   /*
-   * ثلاثةُ صفوف: الوقتُ والصاعقُ والدرع، ثم التجميدُ والسرقةُ والمرآة، ثم
+   * ثلاثةُ صفوف: الوقتُ والإنعاشُ والسماح، ثم التجميدُ والسرقةُ والمرآة، ثم
    * المضاعفةُ والمبارزة ممتدّتين إلى طرف الشاشة — الرهانان الأغليان في
    * صفٍّ وحدهما، بمساحةٍ أعرض تليق بهما.
    */
@@ -93,15 +94,14 @@ export function Shop({ shop }: { shop: ShopData }) {
 
   /*
    * ضغطةٌ واحدة كالسلّة: على بطاقةٍ لم تُشترَ تشتريها، وعلى المشتراة تنقضها
-   * (والنقضُ مجانيٌّ ما دامت الجولة لم تبدأ، فلا حاجة لتأكيد). والوقتُ
-   * الإضافي يتراكم: ضغطتُه تزيد واحدة، ونقضُه من الزرّ الصغير في ركنه.
+   * (والنقضُ مجانيٌّ ما دامت الجولة لم تبدأ، فلا حاجة لتأكيد).
    * والبطاقةُ التي تقع على لاعب تفتح نافذة اختياره. والضغطةُ المطوّلة —
    * على أيّ بطاقة — تفتح وصفها كاملاً.
    */
   const tap = (card: ShopData['cards'][number]) => {
     if (closed || busy) return;
     if (card.target) return setOpened(card.id);
-    if (card.bought > 0 && card.id !== 'time') return void undo(card.id);
+    if (card.bought > 0) return void undo(card.id);
     if (card.used) return flash('استُنفدت هذه البطاقة');
     if (!card.affordable) return flash('شراراتك لا تكفي');
     void buy(card.id);
@@ -126,10 +126,9 @@ export function Shop({ shop }: { shop: ShopData }) {
               {...press(card.id)}
               onClick={() => (press.fired() ? undefined : tap(card))}
               onContextMenu={(e) => e.preventDefault()}
-              className={`shop-tile flex select-none ${
-                wide
-                  ? 'col-span-3 min-h-[104px] flex-row items-center justify-start gap-3 px-3.5 text-right'
-                  : 'col-span-2 aspect-[5/6] flex-col items-center justify-center gap-2 px-1.5'
+              data-card={card.id}
+              className={`shop-tile card-face flex min-h-[8.25rem] flex-col items-center justify-center gap-1.5 select-none ${
+                wide ? 'col-span-3' : 'col-span-2'
               } ${owned ? 'is-owned' : ''} ${
                 closed && !owned
                   ? 'opacity-40'
@@ -142,59 +141,27 @@ export function Shop({ shop }: { shop: ShopData }) {
               style={{ '--c': look.color } as CSSProperties}
               aria-label={`${card.name}، ${card.price} ${sparksWord(card.price)}، بقيت ${card.left}`}
             >
-              {/* الأيقونةُ علامةٌ مائية كبيرة في الركن — تُعرف بها البطاقة من بُعد */}
-              <look.Icon
-                size={92}
-                className="pointer-events-none absolute -bottom-5 -left-5 -rotate-12 opacity-[0.12]"
-                style={{ color: 'var(--c)' }}
-              />
               {/* ما بقي من مرّاتها: رقمٌ في الركن لا جملة */}
               <span className="tnum absolute top-2 left-2 flex size-[22px] items-center justify-center rounded-full bg-ground/70 text-[11px] font-black text-ink">
                 {card.left}
               </span>
-              {owned &&
-                (card.id === 'time' ? (
-                  <span
-                    role="button"
-                    aria-label="انقض واحدة"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (!closed && !busy) void undo(card.id);
-                    }}
-                    className="tnum absolute top-2 right-2 flex h-[22px] items-center gap-0.5 rounded-full px-1.5 text-[11px] font-black text-ground"
-                    style={{ background: 'var(--c)' }}
-                  >
-                    ×{card.bought}
-                    <RestoreIcon size={10} strokeWidth={3} />
-                  </span>
-                ) : (
-                  <span
-                    className="absolute top-2 right-2 flex size-[22px] items-center justify-center rounded-full text-ground"
-                    style={{ background: 'var(--c)' }}
-                  >
-                    <CheckIcon size={12} strokeWidth={3.5} />
-                  </span>
-                ))}
-              <span
-                className="flex size-[52px] items-center justify-center rounded-[16px]"
-                style={{
-                  color: 'var(--c)',
-                  background: 'color-mix(in srgb, var(--c) 18%, transparent)',
-                }}
-              >
-                <look.Icon size={28} />
-              </span>
-              <span className={wide ? 'flex min-w-0 flex-col items-start gap-1' : 'contents'}>
-                <b className="text-[15px] leading-tight font-black">{card.name}</b>
+              {owned && (
                 <span
-                  className="tnum flex items-center gap-1 text-[14px] font-black"
-                  style={{ color: card.affordable || owned ? 'var(--c)' : 'var(--color-muted)' }}
+                  className="absolute top-2 right-2 flex size-[22px] items-center justify-center rounded-full text-ground"
+                  style={{ background: 'var(--c)' }}
                 >
+                  <CheckIcon size={12} strokeWidth={3.5} />
+                </span>
+              )}
+              <CardGlyph id={card.id} live={owned} />
+              <span className="flex w-full flex-col items-center gap-0.5">
+                <b className="text-[15px] leading-tight font-black">{card.name}</b>
+                <span className="tnum flex items-center gap-1 text-[14px] font-black">
                   {card.used && !owned ? (
                     <span className="text-[12px] font-bold text-muted">استُنفدت</span>
                   ) : (
                     <>
-                      <SparkIcon size={13} />
+                      <SparkIcon size={13} className="text-gold" />
                       {card.price}
                     </>
                   )}
@@ -301,7 +268,7 @@ function CardSheet({
       ? 'استُنفدت'
       : !card.affordable
         ? 'شراراتك لا تكفي'
-        : owned && !card.target && card.id !== 'time'
+        : owned && !card.target
           ? 'اشتريتها للجولة القادمة'
           : null;
 
@@ -333,15 +300,7 @@ function CardSheet({
       >
         <span className="mx-auto mt-2.5 h-1.5 w-11 rounded-full bg-line-2" aria-hidden="true" />
         <div className="flex items-start gap-3.5 px-5 pt-4 pb-4">
-          <span
-            className="flex size-14 shrink-0 items-center justify-center rounded-[18px]"
-            style={{
-              color: 'var(--c)',
-              background: 'color-mix(in srgb, var(--c) 18%, transparent)',
-            }}
-          >
-            <look.Icon size={30} />
-          </span>
+          <CardChip id={card.id} />
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-2">
               <b className="text-xl font-black">{card.name}</b>
@@ -368,7 +327,7 @@ function CardSheet({
               list.map((r) => {
                 const already = taken.includes(r.id);
                 /* تحدّاه غيرُك لهذه الجولة: لاعبٌ واحد يُتحدّى مرّةً */
-                const held = card.id === 'duel' && r.dueled && !already;
+                const held = !already && (card.id === 'duel' ? r.dueled : r.struck);
                 return (
                   <button
                     key={r.id}
@@ -383,7 +342,7 @@ function CardSheet({
                     {already ? (
                       <CheckIcon size={15} style={{ color: 'var(--c)' }} />
                     ) : held ? (
-                      <span className="shrink-0 text-[12px] font-bold text-muted">تحدّاه غيرك</span>
+                      <span className="shrink-0 text-[13px] font-bold text-muted">محجوز</span>
                     ) : (
                       <span className="tnum shrink-0 text-sm font-black text-signal">
                         {r.score}

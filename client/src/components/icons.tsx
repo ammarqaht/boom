@@ -116,7 +116,7 @@ export const HourglassIcon = (p: IconProps) => (
 );
 
 export const SnowflakeIcon = (p: IconProps) => (
-  <Icon {...p}><path d="M12 2v20M2 12h20" /><path d="M12 2l-2.5 2.5M12 2l2.5 2.5M12 22l-2.5-2.5M12 22l2.5-2.5" /><path d="M2 12l2.5-2.5M2 12l2.5 2.5M22 12l-2.5-2.5M22 12l2.5 2.5" /><path d="M5 5l3.5 3.5M19 5l-3.5 3.5M5 19l3.5-3.5M19 19l-3.5-3.5" /></Icon>
+  <Icon {...p}><path d="M12 2L12 22M9 3.3L12 6 15 3.3M3.3 7L20.7 17M3 10.2L6.8 9 6 5.1M3.3 17L20.7 7M6 18.9L6.8 15 3 13.8M15 20.7L12 18 9 20.7M21 13.8L17.2 15 18 18.9M18 5.1L17.2 9 21 10.2" /></Icon>
 );
 
 export const MultiplyIcon = ({ size = 20, ...props }: IconProps) => (
@@ -325,8 +325,8 @@ export const ChevronIcon = (p: IconProps) => (
   <Icon {...p}><path d="M6 9.5l6 6 6-6" /></Icon>
 );
 
-export const ShieldIcon = (p: IconProps) => (
-  <Icon {...p}><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6L12 3Z" /><path d="m9 12 2.2 2.2L15.5 10" /></Icon>
+export const PardonIcon = (p: IconProps) => (
+  <Icon {...p}><circle cx="12" cy="12" r="9" strokeDasharray="3.6 3.47" /><path d="m9 9 6 6M15 9l-6 6" /></Icon>
 );
 
 export const FortIcon = (p: IconProps) => (
@@ -334,11 +334,11 @@ export const FortIcon = (p: IconProps) => (
 );
 
 export const MirrorIcon = (p: IconProps) => (
-  <Icon {...p}><path d="M12 3v18" /><path d="M8 7 4 11l4 4" /><path d="M4 11h6" /><path d="m16 9 4 4-4 4" /><path d="M20 13h-6" /></Icon>
+  <Icon {...p}><ellipse cx="12" cy="9" rx="6.5" ry="7" /><path d="M12 16v6" /><path d="m9.4 9.2 3.4-3.6M11.6 12l3-3.2" /></Icon>
 );
 
 export const StealIcon = (p: IconProps) => (
-  <Icon {...p}><path d="M3 12h3l2-4 3 8 2-5 1.5 2H17" /><path d="m17 9 4 3-4 3" /></Icon>
+  <Icon {...p}><path d="M4.5 21v-9a7.5 7.5 0 0 1 15 0v9h-4.6v-9a2.9 2.9 0 0 0-5.8 0v9z" /><path d="M4.5 17h4.6M14.9 17h4.6" /></Icon>
 );
 
 export const ReviveIcon = (p: IconProps) => (
@@ -350,7 +350,7 @@ export const DuelIcon = (p: IconProps) => (
   <Icon {...p}><path d="M14.5 17.5 3 6V3h3l11.5 11.5" /><path d="m13 19 6-6M16 16l4 4M19 21l2-2" /><path d="M14.5 6.5 18 3h3v3l-3.5 3.5" /><path d="m5 14 4 4M7 17l-3 3M3 19l2 2" /></Icon>
 );
 
-/* الشرارة: عملةُ الشراء — برقُ صاعق القلب */
+/* الشرارة: عملةُ الشراء — برقُ الإنعاش */
 export const SparkIcon = (p: IconProps) => (
   <Icon {...p}><path d="M13 2 4 13.5h7L10 22l9-11.5h-7L13 2Z" fill="currentColor" strokeWidth={1.4} /></Icon>
 );

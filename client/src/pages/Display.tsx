@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ask, onWake, useFreshBuild, watchSession, socket } from '../lib/socket';
-import { projectRoom, roomTicking, useProjected } from '../lib/clock';
+import { Pace, paceOf, projectRoom, roomTicking, rushBegins, useProjected } from '../lib/clock';
 import type { CardEvent, CardId, PublicTeam, RoomState } from '../lib/types';
 import { CARD_LOOK } from '../lib/cards';
 import { EffectBadges } from '../components/effects';
+import { HomeLink } from '../components/pulse';
 import { DuelStage } from '../components/duel';
 import { LivesBar, playersWord } from '../components/lives';
 import {
@@ -16,6 +17,7 @@ import {
   Field,
   FormPage,
   Input,
+  PulseMark,
   Wordmark,
   formatTime,
   stateStyle,
@@ -101,6 +103,7 @@ export default function Display() {
   if (!room) {
     return (
       <FormPage title="شاشة العرض">
+        <HomeLink />
         <Card className="grid gap-4">
           <Field label="رمز الغرفة">
             <Input
@@ -128,7 +131,11 @@ export default function Display() {
     );
   }
 
-  return <Board room={shown ?? room} />;
+  return (
+    <Pace value={paceOf(shown ?? room)}>
+      <Board room={shown ?? room} />
+    </Pace>
+  );
 }
 
 /**
@@ -388,6 +395,15 @@ function Board({ room }: { room: RoomState }) {
           </div>
         )}
 
+        {rushBegins(room) && (
+          <div className="pointer-events-none fixed inset-x-0 bottom-[6vh] z-[60] flex justify-center px-[4vw]">
+            <div className="rush-news">
+              <PulseMark />
+              تسارع النبض
+            </div>
+          </div>
+        )}
+
         {room.status === 'paused' && (
           <div className="veil-in fixed inset-0 z-40 flex items-center justify-center bg-ground/92">
             <PausedMark />
@@ -575,8 +591,6 @@ function Channel({
               : 'bg-surface shadow-[inset_0_0_0_1px_var(--color-line)]'
       } ${dying ? 'alarm-channel' : ''}`}
     >
-      <span className="bg-state absolute inset-y-0 start-0 z-[1] w-1" aria-hidden="true" />
-
       <div
         className={`tnum relative text-center text-[36px] font-light ${
           leader && !team.flatlined ? 'font-black text-signal' : 'text-faint'
@@ -846,6 +860,7 @@ function describe(event: CardEvent) {
   if (event.kind === 'blocked') {
     return `مرآتا ${event.by} و${event.on} تقابلتا فضاع ${VERB[event.card]}`;
   }
+  if (event.kind === 'parried') return `مرآة ${event.on} صدّت ${VERB[event.card]} ${event.by}`;
   if (event.kind === 'reflected') return `مرآة ${event.on} ردّت ${VERB[event.card]} ${event.by}`;
   if (event.card === 'freeze') return `${event.by} جمّد ${event.on}`;
   return `${event.by} سرق ${event.secs ?? ''} ث من ${event.on}`;
@@ -877,7 +892,7 @@ function denseLayout(count: number) {
 }
 
 /**
- * ومضةُ صاعق القلب على صفّ من عاد نبضه: القاعة ترى العدّاد يقفز من
+ * ومضةُ الإنعاش على صفّ من عاد نبضه: القاعة ترى العدّاد يقفز من
  * الصفر إلى عشرين فتعرف ما حدث.
  */
 function RevivedFlash({ at, className = '' }: { at?: number | null; className?: string }) {
@@ -940,7 +955,6 @@ function CompactChannel({
               : 'bg-surface shadow-[inset_0_0_0_1px_var(--color-line)]'
       } ${dying ? 'alarm-channel' : ''}`}
     >
-      <span className="bg-state absolute inset-y-0 start-0 z-[1] w-1" aria-hidden="true" />
       {/* المجرى خلفيةٌ في غلافٍ مطلق: ‎.lane‎ تفرض موضعها النسبيّ فلا يُطلَق هو نفسه */}
       {!team.waiting && (
         <span className="pointer-events-none absolute inset-0 opacity-30" aria-hidden="true">
@@ -1060,8 +1074,6 @@ function PhoneChannel({
               : 'bg-surface shadow-[inset_0_0_0_1px_var(--color-line)]'
       } ${dying ? 'alarm-channel' : ''}`}
     >
-      <span className="bg-state absolute inset-y-0 start-0 z-[1] w-1" aria-hidden="true" />
-
       <div
         className={`tnum relative text-center text-[24px] ${
           leader && !team.flatlined ? 'font-black text-signal' : 'font-light text-faint'

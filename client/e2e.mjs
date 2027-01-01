@@ -47,6 +47,9 @@ let displayFeedLeak = 0;
 display.on('admin:feed', () => displayFeedLeak++);
 await new Promise((r) => display.on('connect', r));
 check('اتصال شاشة العرض', (await ask(display, 'display:join', { code: created.code })).ok);
+const foundRoom = await ask(display, 'room:find', { code: created.code });
+check('البحث عن الغرفة بالرمز يعيد اسمها', foundRoom.ok && typeof foundRoom.name === 'string');
+check('والرمز الخاطئ يُرفض قبل كتابة الاسم', (await ask(display, 'room:find', { code: '0000' })).ok === false);
 
 // ثلاثة فرق
 const teams = [];
@@ -277,7 +280,6 @@ check(`شرارات المشاركة على الأقل — ${buyer.state.sparks}
 const scoreBefore2 = buyer.state.score;
 const sparksBefore = buyer.state.sparks;
 const bought = await ask(buyer.socket, 'team:buyCard', { card: 'time' });
-let more = 0;
 if (sparksBefore >= 4) {
   check('شراء بطاقة الوقت عبر السوكِت', bought.ok === true);
   await wait(500);
@@ -287,12 +289,9 @@ if (sparksBefore >= 4) {
   );
   check('ونقاط الفوز لم تُمسّ', buyer.state.score === scoreBefore2);
   check('المتبقي صار أربعاً', buyer.state.shop.cards.find((c) => c.id === 'time').left === 4);
-  // يشتري ما تكفيه شراراته حتى الحدّ — والحدُّ نفسه يفحصه cards-test
-  while (more < 4 && (await ask(buyer.socket, 'team:buyCard', { card: 'time' })).ok) more++;
-  await wait(300);
   check(
-    'يُشترى ما تكفيه الشرارات ثم يُرفض',
-    more === Math.min(4, Math.floor((sparksBefore - 4) / 4)),
+    'ولا تُشترى ثانيةٌ للجولة نفسها',
+    (await ask(buyer.socket, 'team:buyCard', { card: 'time' })).ok === false,
   );
 } else {
   check('يُرفض الشراء لقلّة الشرارات عبر السوكِت', bought.ok === false && /شرارات/.test(bought.error));
@@ -302,7 +301,7 @@ if (sparksBefore >= 4) {
     buyer.state.sparks === sparksBefore && buyer.state.score === scoreBefore2,
   );
 }
-const timeBought = bought.ok ? 1 + more : 0;
+const timeBought = bought.ok ? 1 : 0;
 
 // المسؤول يفتح البطاقات من جديد فتصير متاحة
 check('فتح البطاقات من المسؤول', (await ask(admin, 'admin:reopenCards')).ok === true);

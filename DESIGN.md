@@ -25,7 +25,7 @@ All colors are semantic tokens in `@theme static` (`index.css`); `static` is req
 
 | token | dark | light | use |
 |---|---|---|---|
-| `--color-ground` | #0f1821 | #f6f8f9 | page background (`body`, `.boot`, wordmark knockout `--cut-bg`) |
+| `--color-ground` | #0f1821 | #f6f8f9 | page background (`body`, wordmark knockout `--cut-bg`) |
 | `--color-sunk` | #080e15 | #f0f5f6 | deepest well: lane floor, code input, elapsed portion, `Badge` mute |
 | `--color-surface` | #16212c | #ffffff | cards, tiles (`.tile`, `Card`, `.opt`) |
 | `--color-surface-2` | #1d2a36 | #fbfcfd | raised/hover surface, `.tile-sunk`, sidebar of console, rank rows |
@@ -44,6 +44,8 @@ All colors are semantic tokens in `@theme static` (`index.css`); `static` is req
 | `--color-danger` / `-2` / `-ink` | #ff3b30 / #2a0d0c / #ff6b63 | #b3261e / #fbeceb / #b3261e | error, wrong answer, time under 5 s, destructive buttons |
 | `--color-frost` | #5fb0ff | #0f5fb0 | freeze card state (status, not identity) |
 | `--color-gold` | #e8bf5a | #8a6100 | double-points state (status, not identity) |
+| `--color-steal` | #ff9548 | #a94a08 | steal card state (status, not identity) |
+| `--color-silver` | #c4d5e1 | #51656f | mirror card state (status, not identity) |
 | `--color-opt-1..4` | #d4f6ff #6adcff #28a6dc #1878a3 | #7ad0e8 #22a6c9 #0d7490 #084a62 | the four answer slots, four depths of cyan, fixed by position not meaning |
 
 Rules:
@@ -62,24 +64,24 @@ Rules:
 - Font: Thmanyah (خط ثمانية), local, five weights 300/400/500/700/900 via `@font-face` in `index.css`, files `client/public/fonts/thmanyahsans-*.otf`, `font-display: swap`. Token `--font-sans: 'Thmanyah', system-ui, sans-serif`. No web fonts from the network (the hall may block them).
 - Weights in use (counts in `client/src`): `font-black` 125, `font-bold` 113, `font-medium` 71, `font-light` 8. Black (900) is the default for buttons, numbers, headings, and the wordmark; `font-normal`/`semibold` are not used.
 - Digits: Western digits with `tabular-nums`, via `.tnum` (`index.css`) on every changing number (clock, score, counts). Time format `formatTime` in `ui.tsx`: one decimal under 100 s, integer from 100 s. `arabizeDigits` in `console/shared.tsx` converts digits for question text in the owner console. Copy that mentions numbers (e.g. in `lib/cards.tsx`) uses Arabic-Indic digits (`×٢`).
-- Code input: `.gate-code` 1.375rem black with `letter-spacing: 0.4em` and a compensating `text-indent`.
+- Code input: `.join-cell`, four 2rem black cells over one real input (`.join-input`).
 - LTR islands inside RTL text carry `dir="ltr"` (e.g. `console/Banks.tsx` bank ids with `font-mono`).
 - Line height: wordmark `line-height: 1`; hero 1.25; body copy 1.7 to 1.85. Arabic body never below 1.7.
 - Scale (what is actually used; most frequent first, Tailwind arbitrary pixel values dominate):
   - Dense UI text: `text-[13px]` (38), `text-[12.5px]` (33), `text-[14px]` (32), `text-[13.5px]` (24), `text-sm` (23), `text-[11px]` (20), `text-xs` (18), `text-[15px]` (18), `text-[12px]` (16).
   - Headings and numbers: `text-[17px]`, `text-[19px]`, `text-2xl`, `text-[28px]`, `text-[34px]`, `text-5xl`, `text-[50px]`.
-  - Projector/hero: `text-[84px]`, `text-[132px]`, `text-[150px]` on `/display` (`Display.tsx` lines 398, 602, 740), `.hero-line` `clamp(1.75rem, 7vw, 2.75rem)`, `.scene-readout` `clamp(2rem, 9vw, 2.75rem)`, toasts on display `clamp(18px, 2.4vw, 42px)`.
+  - Projector/hero: `text-[84px]`, `text-[132px]`, `text-[150px]` on `/display` (`Display.tsx` lines 398, 602, 740), `.join-name` `clamp(5.25rem, 25vw, 10.5rem)`, `.scene-readout` `clamp(2rem, 9vw, 2.75rem)`, toasts on display `clamp(18px, 2.4vw, 42px)`.
   - There is no fixed type scale; see Inconsistencies.
 - Wordmark: `Wordmark` in `ui.tsx` (`.word`, `.word-txt`, `.word-sig`): text "نبضة" black with a knocked-out stroke in `--cut-bg`, the ECG trace is the baseline and only the R-peak rises above the letters. Short mark: `PulseMark`. Both animate via `.word-beat` (lub-dub, 1.6 s default, uses `--beat` when present).
 
 ## Spacing
 
 No custom spacing tokens; Tailwind v4 default 4 px step is used (`gap-1.5`, `gap-2.5`, `px-3.5`, `py-2.5`, `p-5`, `px-6`). Fixed sizes seen repeatedly:
-- Touch targets: primary phone buttons `h-14` (56 px), code input and go button `4rem` (64 px, `.gate-code`, `.gate-go`), `IconButton` `size-9` or `size-8`, menu chips `CHIP_BTN = h-9`.
+- Touch targets: primary phone buttons `h-14` (56 px), code cells 4.5rem, `Button size="lg"` and matching `ConfirmButton` `min-h-13` (52 px), `IconButton` `size-11`, `size-9` or `size-8`, menu chips `CHIP_BTN = h-11 sm:h-9`.
 - Answer card minimum on phone `min-h-[118px]` (`Play.tsx` line 762).
 - Page paddings on organiser: `px-3 py-3 sm:px-6 sm:py-4`, grid gap `gap-2.5 sm:gap-4`.
 - Projector uses viewport units for spacing (`px-[2vw]`, `gap-[1vw]`, `bottom-[6vh]`) and fixed pixel columns for rows.
-- Safe areas: `env(safe-area-inset-bottom)` in the Home sections (`.home-hero`, `.home-sec`).
+- Safe areas: `env(safe-area-inset-bottom)` in `.home-foot` and the organiser dock.
 
 ## Shape
 
@@ -98,15 +100,15 @@ Rule: periodic motion takes its tempo from the pulse. Motion must carry informat
 - `--beat`: seconds per heartbeat, `beatSeconds(ms) = 0.42 + 1.78 * clamp(ms/30000)`, continuous from about 2.2 s at round start to 0.42 s at zero. `stateStyle` rounds it to 0.25 s and floors at 0.5 s so CSS animations are not re-timed 60 times a second. `BAR_FULL_MS = 30000` must match server `startSeconds`.
 - Lane (`Lane` in `game.tsx`, `.lane`, `.lane-run`, `.lane-cover`, `.lane-line`, `.lane-flat`): trace mask `client/public/trace.svg` repeated; the elapsed part is a cover moved with `transform` (never `width`) so eight live lanes hold 60 fps. `--tile`, `--amp`, `--glow`, `--line` tune size. `.lane-drift` is constant-speed decorative flow for hero only.
 - Danger: `.alarm` (red vignette on screen edges, per `--beat`), `.alarm-channel` (per-channel on display), `.beat` (scale 1.04), `.beat-danger` (double lub-dub, up to 1.13, ends in rest). `.blink` live indicator (stepped).
-- Entrances: `.rise-in` (0.56 s, translateY 10), `.thump`, `.veil-in`, `.veil-out`, `.float-up`, `.rise-bar`, `.bar` and `.bar-fill` (clip-path growth), `.ecg-draw`, `.boot` (1.6 s once per session).
-- Home practice and lab: `.demo-jolt` (`is-up`, `is-down`, `is-hold`; score change floating from the practice lane), `.home-try-dot::after` with `@keyframes try-ping` (2.2 s ping on the practice call-to-action dot). Both are in the reduced-motion list.
+- Entrances: `.rise-in` (0.56 s, translateY 10), `.thump`, `.veil-in`, `.veil-out`, `.float-up`, `.rise-bar`, `.bar` and `.bar-fill` (clip-path growth), `.ecg-draw`.
+- Home loops: `useReel` (`pages/home/hooks.ts`) repeats each of the three game steps in its own place, and turns the eight cards, by time and never by scroll. It pauses while the step is off screen or the page is hidden, stays two extra loops on the card the visitor picks, and shows one still frame under reduced motion. `.demo-jolt` (`is-up`, `is-down`, `is-hold`) marks a gain or loss. Page change: `.beat-cut` (two halves shut on a trace, then part). Bank tile selection: `@keyframes art-beat`. All are in the reduced-motion lists.
 - Timing vars: `--t-tap: 0.16s`, `--t-state: 0.32s`, `--t-enter: 0.56s`; easing `--ease-monitor: cubic-bezier(0.2, 0.7, 0.3, 1)`.
 - Press feedback: `.tap` (scale 0.97, `touch-action: manipulation`); `Button` `active:scale-[0.97]`; `IconButton` `active:scale-90`. Vibration is never relied on (not on iOS).
 - Curtain (`Curtain` in `game.tsx`, `.curtain-*`): full-screen result panel. Enter styles `drop` (display) and `bloom` (phone, with `.curtain-flash` in `--tone`). Exit is always the same: a trace wave (`.curtain-cut`) cuts the panel in two halves that slide away. Constants `CURTAIN_OUT_MS = 1480`, `CURTAIN_OPEN_MS = 820`. Stacking: `.curtain-set` z 60, `.curtain-front` z 70, `.boot` z 80.
 - Answer reveal: `.opt-right` nudge twice plus a green trace across the card; `.opt-wrong` shrink; others `.opt-mute`.
-- Card state skins: `.frost`/`.frosted` (ice growth and breathing), `.gilded`/`.halo` (gold), `.skin-frost`, `.skin-gold` (sweep), `.skin-time` (wave).
+- Card state skins: `.frost`/`.frosted` (ice shards from `--ice-shards`, behind the content), `.gilded`/`.halo` (gold).
 - Toasts: `.toast-note` drops in, lifts out, with `.toast-bar` draining as lifetime indicator; tone color injected via `--tint`.
-- Z-index layers in use: lane content below; scroll thumb `z-40`; menu `z-50`; curtain 60/70; Display toasts `z-[60]`; Play toasts `z-[70]`; boot 80.
+- Z-index layers in use: lane content below; scroll thumb `z-40`; menu `z-50`; curtain 60/70; Display toasts `z-[60]`; Play toasts `z-[70]`; page cut (`.beat-cut`) 90.
 
 ## Components
 
@@ -125,8 +127,9 @@ Shared atoms live in `client/src/components/ui.tsx`; game pieces in `game.tsx`; 
 | `Menu` | `components/ui.tsx` | `MenuAction[]`; trigger uses `CHIP_BTN` | overflow actions on organiser |
 | `HoldButton` | `components/ui.tsx` | press-and-hold with `.hold-fill` | destructive or irreversible actions |
 | `toast()` / `Toasts` | `components/ui.tsx` | `Tone` signal, safe, danger, frost, gold; optional icon and note | transient notices; single mount in `App.tsx` |
+| `.rush-news` | `pages/Display.tsx` | n/a | «تسارع النبض» on the display, bottom centre, 5 s when the drain starts to speed up |
 | `Scrollbar`, `.no-bar`, `.scroll-thumb` | `components/ui.tsx`, `index.css` | page or box | replaces native scrollbar with a floating thread on the left edge |
-| `MuteButton`, `ThemeButton` | `components/ui.tsx` | n/a | sound toggle; theme toggle (currently not mounted anywhere, see Inconsistencies) |
+| `ThemeButton` | `components/ui.tsx` | n/a | theme toggle (not mounted, see Inconsistencies). Sound on/off is a line in the player menu |
 | `Wordmark`, `PulseMark` | `components/ui.tsx` | `className` sets size | brand |
 | `Flag` | `components/ui.tsx` | local SVG from `/flags/{code}.svg` | flag questions and country banks |
 | `FormPage`, `Credit`, `useQr` | `components/ui.tsx` | n/a | form shell, footer credit, QR in theme colors |
@@ -136,28 +139,35 @@ Shared atoms live in `client/src/components/ui.tsx`; game pieces in `game.tsx`; 
 | `Modal` | `components/game.tsx` and `pages/console/shared.tsx` | two separate implementations | dialogs (see Inconsistencies) |
 | `CommentCard`, `ReviewList` | `components/game.tsx` | n/a | player feedback and question review |
 | `Shop`, `FreezeOverlay` | `components/Shop.tsx` | per card `CARD_LOOK` | between-round card store |
-| `CARD_LOOK`, `ATTACK_DONE`, `PICK_LABEL` | `lib/cards.tsx` | ten cards: time, truce, shield, revive, fort, mirror, blackout, freeze, steal, double; each has Icon, `skin`, `ink`, `tone` | single source for card appearance |
+| `CARD_LOOK`, `ATTACK_DONE`, `PICK_LABEL` | `lib/cards.tsx` | eight cards: time, shield, revive, double, freeze, steal, duel, mirror; each has Icon, `ink`, `color`, `tone` | single source for card appearance |
+| `CardGlyph`, `CardChip`, `.card-face` | `components/CardGlyph.tsx`, `index.css` | `data-card`, `--c` its color, `is-lit`, `is-live`, `is-owned` | a card anywhere it is shown whole: Home, lobby, shop, card sheet, countdown. One pulse line enters the card from the right, becomes its shape and leaves on the left, and the shape says what the card does: a quarter of the clock added, a beat safe inside the shield, a flat line restarted by the heart, one beat turned into two by ×٢, a line that ends in frozen dots, a magnet pulling a beat, two pulses meeting as swords, a beat sent back by the mirror. `is-live` draws the line once. The face is the surface with a soft corner tint of `--c`; duel takes both sides' colors |
 | `BankArt`, `LevelArt` | `components/art.tsx` | `.art-grid`, `.art-tile`, `.is-on`, `.is-large`, `.is-compact` | picture cards for banks and stages |
 | `Badge`, `Dot`, `Rate`, `Stat`, `StatRow`, `Panel`, `Grid`, `Row`, `Cell`, `Empty`, `Loading`, `More`, `DateRange`, `QuestionEditor` | `pages/console/shared.tsx` | `Badge` tones safe, warn, danger, signal, mute | owner console pages |
-| `.opt` answer card | `index.css` | `--opt` slot color; `.opt-on`, `.opt-right`, `.opt-wrong`, `.opt-mute` | the four answers on `/play` |
-| `.gate`, `.gate-code`, `.gate-go` | `index.css` | n/a | room code entry on Home |
-| `.home-bar`, `.home-link`, `.home-ghost`, `.home-make` | `index.css`, `pages/Home.tsx` | n/a | sticky header on `/`; always shows «أنشئ غرفة» |
-| `.doors`, `.door-join`, `.door-make` (primary), `.door-show`, `.home-try`, `.home-try-dot` | `index.css`, `pages/Home.tsx` | `.door-make` primary; the join door holds the `.gate` code field | three entry doors in the hero plus the «جرّب جولة» button |
-| `.demo-*` (board, row, clock, opt, q, flash, jolt, result, medal, start...) | `index.css`, `pages/home/Practice.tsx`, `pages/home/demo.ts` | n/a | section ٠١ «جرّب جولة»: client-only practice round, no socket |
-| `.lab-*` (stage, deck, card, side, stats, read, time...) | `index.css`, `pages/home/CardLab.tsx` | `.lab-dark` | section ٠٢ «مختبر البطاقات»: card demo using `CARD_LOOK` |
-| `.hall-*` (screen, phone, opt, code, slider, art, n) | `index.css`, `pages/Home.tsx` | n/a | section ٠٣ «القاعة»: projector and phone mock |
+| `.opt` answer card | `index.css` | `--opt` slot color; `.opt-mid` centered; `.opt-on`, `.opt-right`, `.opt-wrong`, `.opt-mute` | the four answers on `/play` and in demos |
+| `CodeCells` | `components/CodeCells.tsx` | `is-on`, `is-next`, `is-wrong` | four-cell room code on Home and the join form |
+| `Monitor`, `.monitor-*` | `pages/play/Monitor.tsx` | `running`, `flatlined`, `dying`, `note` | the player's time and edge-to-edge lane, at the top of every player state: waiting, question, paused, stopped |
+| `Lobby`, `.lobby-*`, `.guide*` | `pages/play/Lobby.tsx` | `is-dim`, `is-end`, `aria-current` on the dots | wait before round one, and a still page: nothing moves unless the player swipes. Room name and its state on top, no player names, then the owner's four guide cards: points, sparks, cards, end of the round. Each guide card is a `.card-face` whose head is a glyph drawn by the pulse line, and the line runs through the title to the far edge, as on the shop cards. Rules sit under it as icon, sentence, figure, with no pills or dividers. The eight cards are a swipe strip of small cards with dots, dearest first, two and a bit in view. The whole page fits a 390x844 phone |
+| `PlayerCard`, `BreakTimer` | `pages/play/PlayerCard.tsx` | `is-first`, `is-off` | between rounds: `.hero-card` glows with the player's fate; points large with the round gain, sparks opposite, and the rank as a pulse line whose beat stands where the player stands between last place and the crown (gold, silver, bronze for the first three). Buying time is a box with seconds and a draining bar |
+| `.pulse-row`, `.pulses` | `index.css` | `is-me`, `frosted` | one line per player: name, lane, value. Ranking and spectating |
+| `PulseLine`, `PulseTabs`, `PulseTransition`, `PulseLink`, `useGo`, `useCut` | `components/pulse.tsx` | `.beat-tabs` (`is-solid` on a surface), `.beat-cut` | live canvas trace that beats an element as it passes, tabs whose indicator is a beat, pulse page transition |
+| `HomeLink` | `components/pulse.tsx` | `.home-link` | way back to Home, always at the top start corner of create, join and display forms, never beside the main action |
+| `.hero-*`, `.home-part`, `.home-foot` | `index.css`, `pages/Home.tsx` | `is-last` | Home: first screen, then one section per topic |
+| `.doors`, `.door`, `.door-or`, `.door-make`, `.join-cell*` | `index.css`, `pages/Home.tsx` | `is-on`, `is-next` | two separate choices, room code or new room, split by «أو» on a pulse line (vertical from 768 px) |
+| `.steps`, `.step-*`, `.act-*` | `index.css`, `pages/home/Stages.tsx` | `is-drawn`, `is-over`, `is-ranked` | three steps stacked, each with its own loop: time drains and answers save it; a pulse stops and the rows turn into results; sparks buy a card that is thrown at a rival. The trace under each title is its progress |
+| `.demo-*` (board, row, clock, opt, q, flash, jolt, result, medal, start...) | `index.css`, `pages/home/Practice.tsx`, `pages/home/demo.ts` | n/a | «جرّب جولة»: client-only practice round, no socket, starts on press |
+| `.lab-*` (ring, card, art, stage, row, effect...) | `index.css`, `pages/home/CardLab.tsx` | `is-lit`, `is-away`, `.lab-dark` | «البطاقات»: ring of eight cards that turns by itself, with a two-lane scene of what the card does |
 | `RouteBoundary`, lazy routes | `App.tsx` | n/a | recovery screen (Wordmark plus «أعد المحاولة» `Button`); Play, Display, Admin, Owner are `lazy()` with one reload retry (`reloadOnce`, key `nabda:chunk-reload`); Home is eager |
-| Removed | n/a | n/a | `.hero`, `.hero-cue`, `.reveal`, `.rule`, `.scene`, `.rank-box`, `.seat`, `.gate-note` no longer exist |
+| Removed | n/a | n/a | `.hero-rail`, `.boot`, `.gate*`, `.home-bar`, `.home-sec`, `.home-stage`, `.home-sweep`, `.skin-*`, `.home-try*`, `.hall-*`, `.hero-cue`, `.reveal`, `.rule`, `.scene`, `.rank-box`, `.seat`, `.gate-note`, `.stages-*`, `.act-podium`, `.round-head`, `.figures`, `.buy-time`, `.card-art`, `.card-icon`, `.guide-*`, `.card-trace`, `.toast-edge` no longer exist |
 | `.rail`, `.rail-item`, `.rail-mark`, `.side-row`, `.console-body`, `.modal-veil`, `.modal-card`, `.create-*` | `index.css` | `data-on='true'` for selected | owner console shell and create-room flow |
 
 ## Layout and breakpoints
 
 Tailwind default breakpoints in use (counts of prefixed utilities): `sm:` 91 (640 px, the main phone/desktop switch), `lg:` 15 (1024 px, console floating drawer), `md:` 6, `xl:` 7 (1280 px). `index.css` media queries at 640, 1024, and max 640 / 1240. `useWide('(min-width: 640px)')` in `ui.tsx` switches structure (not size) in JS so hidden duplicates do not keep animating.
 
-- `/` Home (`pages/Home.tsx`, parts in `pages/home/`): content max `max-w-6xl`. Sticky `.home-bar` header always shows «أنشئ غرفة». `.home-hero` holds three `.doors`: join code gate (`.gate`), `.door-make` (primary), `.door-show`; plus the `.home-try` button. Then sections ٠١ «جرّب جولة» (`#try`, `.demo-*`, client-only practice round), ٠٢ «مختبر البطاقات» (`#cards`, `.lab-*`), ٠٣ «القاعة» (`#hall`, `.hall-*`); footer `h-14`. `.hero-rail` and `.hero-line` still exist in `index.css`. Always dark.
-- `/play` team phone (`pages/Play.tsx`): single column, one hand, target width 375 px, viewport locked (`maximum-scale=1, user-scalable=no`). Buttons `h-14`, answer cards min 118 px, four answers laid out per option count (2 columns on phone). Toasts `max-w-md` at bottom. Always dark in code.
+- `/` Home (`pages/Home.tsx`, parts in `pages/home/`): a scroll page whose first screen is enough for a returning visitor: name on the live trace, room code that opens the room on the fourth character, «أو», create room, and the next heading showing at the bottom edge. Below it `#stages`, `#cards`, `#try`, then the same two doors and a link to the display screen. No scroll-driven motion.
+- `/play` team phone (`pages/Play.tsx`): single column, one hand, target width 375 px, viewport locked (`maximum-scale=1, user-scalable=no`). `Monitor` on top, question as large plain text (30, 24 or 19 px by length) in the middle, four centered answers at the thumb. Right or wrong lights the screen edges only, and the gain or loss shows beside the time, so the question stays readable. No sentence on the question screen but the question. From 900 px content is held to 56rem. Toasts at the top. Always dark in code.
 - `/display` projector (`pages/Display.tsx`): target 1920x1080, nothing under 28 px for key content in the original brief; rows are a fixed grid `grid-cols-[64px_340px_minmax(0,1fr)_168px_148px]`, height 86 to 128 px, up to 8 teams with live lanes; type up to 150 px; spacing in `vw`/`vh`. Always dark. Has a phone branch (`phone ? 'text-[56px]' : 'text-[132px]'`, line 602).
-- `/admin` organiser (`pages/Admin.tsx`): laptop first but phone usable; container `max-w-[1560px]`, from `xl` a two-column grid `minmax(0,1fr) 432px`; team rows are grid `30px minmax(120px,210px) 104px 88px minmax(0,1fr) auto`; dense text 12 to 14 px. Dark in code.
+- `/admin` organiser (`pages/Admin.tsx`): laptop first but phone usable; container `max-w-[1560px]`, from `xl` a two-column grid `minmax(0,1fr) 432px`; player rows carry no state strip and no hidden actions: −5 before the lane, +5 after it, kick beside the time (two presses). From 640 px one line, below it two lines on `2.75rem 1fr 2.75rem`. Pressing a row holds the order for 2.6 s so it never moves under the finger; dense text 12 to 14 px. Dark in code.
 - `/console` owner (`pages/Owner.tsx`, `pages/console/*`): light theme. Three vertical bands from the right in RTL: rail (about 64 px, `.rail`, teal `#0e7490`), sidebar `w-[264px]` (`bg-surface-2`, sticky, becomes a floating drawer under `lg` at `start-16`), content `.console-body` `max-w-[1180px]`. Each page starts with a row of four stat tiles (`StatRow`, `Stat`), then content panels. Login card `w-[380px]`.
 
 ## RTL rules
@@ -171,7 +181,7 @@ Tailwind default breakpoints in use (counts of prefixed utilities): `sm:` 91 (64
 ## Icons and imagery
 
 - Icons: hand-written inline SVG in `components/icons.tsx` (about 55 exports named `XxxIcon`). Base `Icon`: 24x24 viewBox, `stroke="currentColor"`, `strokeWidth 2`, round caps and joins, `aria-hidden`, default `size = 20`, accept `SVGProps`. Color is inherited from text color, never hard-coded. No icon library. No emoji in UI.
-- Domain icons: pulse (`PulseIcon`, `FlatlineIcon`, `HeartIcon`), cards (`TimePlusIcon`, `HourglassIcon`, `ShieldIcon`, `ReviveIcon`, `FortIcon`, `MirrorIcon`, `EyeOffIcon`, `SnowflakeIcon`, `StealIcon`, `DoubleIcon`).
+- Domain icons: pulse (`PulseIcon`, `FlatlineIcon`, `HeartIcon`), cards (`TimePlusIcon`, `HourglassIcon`, `ShieldIcon`, `ReviveIcon`, `FortIcon`, `MirrorIcon`, `EyeOffIcon`, `SnowflakeIcon`, `StealIcon`, `DoubleIcon`); `StealIcon` is a magnet and `MirrorIcon` a hand mirror.
 - Brand: `public/favicon.svg` (cyan `#4ad5ff` rounded square with dark `#04222e` ECG), `favicon-*.png`, `icon-192/512.png`, `apple-touch-icon.png`, `og.png`, `og-play.png`, `site.webmanifest`. `public/brand/medad-cream.png` and `medad-teal.png` are the Medad footer logo, switched by `.medad-on-dark` / `.medad-on-light` with `data-theme`. `public/trace.svg` and `trace-sm.svg` are the pulse masks used by lane, curtain, boot and answer reveal.
 - Art: `public/art/*.png`, 256x256, Fluent Emoji 3D (MIT, `public/art/LICENSE-fluentui-emoji.txt`) tinted to the Nabda palette; rebuilt with `scripts/art/tint.py` and `scripts/art/compose.mjs`. Served locally (hall networks may block external hosts). `art.tsx` bumps `ART_VERSION` (currently 8) as a cache-buster; a bank without an image falls back to `other.png`. Images are decorative (`alt=""`).
 - Flags: `public/flags/*.svg` (flag-icons, license file included) rendered by `Flag` at 4:3.
@@ -185,7 +195,7 @@ Tailwind default breakpoints in use (counts of prefixed utilities): `sm:` 91 (64
 - Cursor: pointer for enabled buttons/links/summary, `not-allowed` for disabled (`index.css`).
 - Touch: `touch-action: manipulation`, `-webkit-tap-highlight-color: transparent`, targets at least 56 px on `/play`.
 - Reduced motion: honored globally in CSS and in JS (`prefersReducedMotion`); `Curtain` and `.beat-danger` degrade to static.
-- Icon-only buttons carry `title` (see `MuteButton`, `ThemeButton`); decorative SVG and art are `aria-hidden` or `alt=""`.
+- Icon-only buttons carry `title` (see `ThemeButton`); decorative SVG and art are `aria-hidden` or `alt=""`.
 - Viewport meta forbids pinch zoom (`user-scalable=no`, `maximum-scale=1`); this is deliberate for the game screens but blocks zoom on the owner console too.
 - Language: `lang="ar"`.
 
@@ -241,5 +251,16 @@ Total distinct inconsistency items: 11 (items 1 to 3 and 5 contain multiple loca
 
 ## Change log
 
+- 2026-12-31 (eleventh update): «تسارع النبض». After 45 s of play every clock drains faster, rising to 2.5 times over 30 s. The server owns the curve and sends it in the state (`pulse`); `lib/clock.ts` projects it and shares the current speed through the `Pace` context, so lanes, big numbers and the heartbeat sound speed up together. It is announced once: a danger toast on the player's phone, and `.rush-news` at the bottom of the display for 5 s.
+- 2026-12-31 (tenth update): extra time is one card per round, so its tile behaves like the others: a tap buys, a second tap returns it, a check marks it.
+- 2026-12-31 (ninth update): one attack per player per round (freeze or steal); a taken name reads «محجوز» in both sheets and in the duel sheet. درع is now سماح (a mistake under a dome, three allowances) and صاعق القلب is now إنعاش.
+- 2026-12-31 (eighth update): smaller cards in the lobby strip and tighter guide cards, so the page fits one phone screen.
+- 2026-12-31 (seventh update): the lobby is the owner's original page again (guide cards for points, sparks, cards, end of the round), drawn in the language of the new cards. Room name and state on top, player names removed.
+- 2026-12-31 (sixth update): the lobby is still, its loops and lanes are gone, and the eight cards are back as a swipe strip.
+- 2026-12-31 (fifth update): cards are drawn by the pulse line itself (`CardGlyph`), each shape from the card's function, on a surface with a soft tint; the lobby shows the room on top and three edge-to-edge bands under it.
+- 2026-12-31 (fourth update): cards returned to their own colors with simple line icons, card pictures and pulse traces removed; the lobby returned to the three guide cards; between rounds `PlayerCard` replaced the three figures, with the rank as a pulse line, and `BreakTimer` returned; review marks lost their background.
+- 2026-12-31 (third update): Home stages became three stacked steps, each looping in place; cards moved to one calm brand surface with a pulse trace per card and re-tinted emblems (`ART_VERSION` 10); player screens rebuilt around `Monitor`: join with four code cells, lobby that teaches with the Home steps and card ring, plain large question, results in one row, buying time as a pulse, one-line review rows with the correction form behind a flag, own rank above the final standings; first-break tour cut to three steps.
+- 2026-12-31 (second update): Home is a scroll page again with self-playing stages and cards; code and create room are separated by «أو»; eight cards got their own emblem and face, freeze redrawn as ice; `HomeLink` moved to the top corner; player rows lost the state strip on organiser and display and show −5, +5 and kick directly; create button explains a missing room name by returning to the field; join form shows the room name (`room:find`) or a wrong code before names are typed; display link opens in one press.
+- 2026-12-31 (update): Home became one screen with three channels; `components/pulse.tsx` added; organiser under 1280 px uses tabs (اللاعبون، النقاط، الأسئلة، الغرفة) with a bottom round dock; under 640 px player rows open on tap; bank tiles keep their pictures with equal heights and a beat on the selected label; create page remembers the last setup on the device.
 - 2026-10-10 (update): Landing page rewrite recorded (home-bar, three doors, practice `.demo-*`, card lab `.lab-*`, hall `.hall-*`); removed classes listed; App.tsx lazy routes and `RouteBoundary`; motion list gains `.demo-jolt` and `try-ping`; decision 11 added.
 - 2026-10-10: First version. Extracted from `client/src/index.css`, `components/*`, `lib/cards.tsx`, `pages/*`, `pages/console/*`, `client/index.html`, `client/public`. Status APPROVED as a description of shipped UI by instruction of the owner; the open items above are not approved changes.

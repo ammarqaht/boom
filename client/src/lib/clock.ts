@@ -1,5 +1,5 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
-import type { RoomState, TeamState } from './types';
+import { createContext, useEffect, useReducer, useRef, useState } from 'react';
+import type { Pulse, RoomState, RoomStatus, TeamState } from './types';
 
 /*
  * الساعةُ المحلية.
@@ -22,6 +22,34 @@ const STEP_MS = 250; // كوتيرة البثّ القديمة — فالمجر�
 
 const less = (ms: number, by: number) => Math.max(0, ms - by);
 
+const rushed = ({ afterMs, rampMs, extra }: Pulse, runMs: number) => {
+  const late = Math.max(0, runMs - afterMs);
+  const ramp = Math.min(late, rampMs);
+  return extra * (ramp ** 2 / (2 * rampMs) + late - ramp);
+};
+
+const spent = (pulse: Pulse | undefined, elapsed: number) =>
+  pulse ? elapsed + rushed(pulse, pulse.runMs + elapsed) - rushed(pulse, pulse.runMs) : elapsed;
+
+const later = (pulse: Pulse | undefined, elapsed: number) =>
+  pulse && { ...pulse, runMs: pulse.runMs + elapsed };
+
+export const Pace = createContext(1);
+
+export function paceOf({ status, pulse }: { status: RoomStatus; pulse?: Pulse }) {
+  if (!pulse || (status !== 'running' && status !== 'paused')) return 1;
+  const late = Math.max(0, pulse.runMs - pulse.afterMs);
+  return 1 + pulse.extra * Math.min(1, late / pulse.rampMs);
+}
+
+export const RUSH_NEWS_MS = 5000;
+
+export const rushBegins = ({ status, pulse }: { status: RoomStatus; pulse?: Pulse }) =>
+  status === 'running' &&
+  !!pulse &&
+  pulse.runMs >= pulse.afterMs &&
+  pulse.runMs < pulse.afterMs + RUSH_NEWS_MS;
+
 export function projectTeam(state: TeamState, elapsed: number): TeamState {
   if (state.status === 'countdown') {
     return { ...state, countdownMs: less(state.countdownMs, elapsed) };
@@ -29,7 +57,8 @@ export function projectTeam(state: TeamState, elapsed: number): TeamState {
   const lockedMs = less(state.lockedMs, elapsed);
   return {
     ...state,
-    timeMs: less(state.timeMs, elapsed),
+    pulse: later(state.pulse, elapsed),
+    timeMs: less(state.timeMs, spent(state.pulse, elapsed)),
     lockedMs,
     frozenBy: lockedMs > 0 ? state.frozenBy : null,
   };
@@ -43,14 +72,16 @@ export function projectRoom(room: RoomState, elapsed: number): RoomState {
   if (room.status === 'countdown') {
     return { ...room, countdownMs: less(room.countdownMs, elapsed) };
   }
+  const by = spent(room.pulse, elapsed);
   return {
     ...room,
+    pulse: later(room.pulse, elapsed),
     teams: room.teams.map((team) => {
       if (team.flatlined || team.waiting) return team;
       const lockedMs = less(team.lockedMs, elapsed);
       return {
         ...team,
-        timeMs: less(team.timeMs, elapsed),
+        timeMs: less(team.timeMs, by),
         lockedMs,
         locked: lockedMs > 0,
         frozenBy: lockedMs > 0 ? team.frozenBy : null,

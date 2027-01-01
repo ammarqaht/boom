@@ -2,6 +2,7 @@ import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Home from './pages/Home';
 import { Button, Scrollbar, Toasts, Wordmark } from './components/ui';
+import { PulseTransition } from './components/pulse';
 import { RefreshIcon } from './components/icons';
 
 const RELOAD_KEY = 'nabda:chunk-reload';
@@ -24,6 +25,14 @@ const Display = lazy(() => import('./pages/Display').catch(reloadOnce));
 const Admin = lazy(() => import('./pages/Admin').catch(reloadOnce));
 const Owner = lazy(() => import('./pages/Owner').catch(reloadOnce));
 
+const chunks: Record<string, () => Promise<unknown>> = {
+  '/play': () => import('./pages/Play'),
+  '/display': () => import('./pages/Display'),
+  '/admin': () => import('./pages/Admin'),
+};
+
+const prepare = (to: string) => chunks[to.split('?')[0]]?.() ?? Promise.resolve();
+
 class RouteBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
 
@@ -34,7 +43,10 @@ class RouteBoundary extends Component<{ children: ReactNode }, { failed: boolean
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div role="alert" className="flex min-h-dvh flex-col items-center justify-center gap-8 bg-ground px-5">
+      <div
+        role="alert"
+        className="flex min-h-dvh flex-col items-center justify-center gap-8 bg-ground px-5"
+      >
         <Wordmark className="text-5xl" />
         <Button size="lg" onClick={() => location.reload()}>
           <RefreshIcon size={18} />
@@ -63,16 +75,18 @@ export default function App() {
       {/* خبرٌ عابرٌ أعلى الشاشة — مرفأٌ واحدٌ تناديه كلُّ صفحة */}
       <Toasts />
       <RouteBoundary>
-        <Suspense fallback={null}>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/play" element={<Play />} />
-            <Route path="/display" element={<Display />} />
-            <Route path="/admin" element={<Admin />} />
-            <Route path="/console" element={<Owner />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
+        <PulseTransition prepare={prepare}>
+          <Suspense fallback={null}>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/play" element={<Play />} />
+              <Route path="/display" element={<Display />} />
+              <Route path="/admin" element={<Admin />} />
+              <Route path="/console" element={<Owner />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
+        </PulseTransition>
       </RouteBoundary>
     </>
   );

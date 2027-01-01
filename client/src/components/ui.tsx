@@ -9,17 +9,13 @@ import {
   type RefObject,
 } from 'react';
 import {
-  ArrowIcon,
   CheckIcon,
   ChevronIcon,
   MenuIcon,
   MoonIcon,
-  SoundOffIcon,
-  SoundOnIcon,
   SunIcon,
 } from './icons';
 import QRCode from 'qrcode';
-import { isMuted, setMuted } from '../lib/sound';
 
 /* ════════════ الوقت والحالة ════════════ */
 
@@ -181,7 +177,11 @@ export function Button({
     danger:
       'text-danger shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-danger)_45%,transparent)] hover:bg-danger-2',
   }[variant];
-  const box = { lg: 'px-6 py-3 text-lg', md: 'px-4 py-2.5', sm: 'px-3 py-1.5 text-[13px]' }[size];
+  const box = {
+    lg: 'min-h-13 px-4 text-lg whitespace-nowrap',
+    md: 'px-4 py-2.5',
+    sm: 'px-3 py-1.5 text-[13px]',
+  }[size];
   return (
     <button
       {...props}
@@ -195,7 +195,7 @@ export function Button({
  * size-8 يأتي من الخارج يسقط بترتيب المصدر لا بترتيب السلسلة — فكان
  * النداء يطلب ٣٢ ويأخذ ٣٦ صامتاً.
  */
-const ICON_SIZE = { 8: 'size-8', 9: 'size-9' } as const;
+const ICON_SIZE = { 8: 'size-8', 9: 'size-9', 11: 'size-11', bar: 'size-11 sm:size-9' } as const;
 
 export function IconButton({
   children,
@@ -205,7 +205,7 @@ export function IconButton({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   danger?: boolean;
-  size?: 8 | 9;
+  size?: 8 | 9 | 11 | 'bar';
 }) {
   return (
     <button
@@ -574,7 +574,7 @@ export function CheckAll({
   );
 }
 
-export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
+export function Input(props: React.ComponentProps<'input'>) {
   return (
     <input
       {...props}
@@ -688,25 +688,6 @@ export function PulseMark({ size = 26, className = '' }: { size?: number; classN
 
 /* ════════════ أدوات الشاشات ════════════ */
 
-export function MuteButton() {
-  const [muted, setMutedState] = useState(isMuted());
-  const label = muted ? 'تشغيل الصوت' : 'كتم الصوت';
-  return (
-    <IconButton
-      title={label}
-      aria-label={label}
-      danger={muted}
-      onClick={() => {
-        const next = !muted;
-        setMuted(next);
-        setMutedState(next);
-      }}
-    >
-      {muted ? <SoundOffIcon size={17} /> : <SoundOnIcon size={17} />}
-    </IconButton>
-  );
-}
-
 export interface MenuAction {
   label: string;
   icon?: ReactNode;
@@ -726,7 +707,7 @@ export interface MenuAction {
  * اختلف يُقرأ أحدُهما أهمَّ من الآخر بغير قصد. فالمقاسُ هنا ثابتٌ يتشاركه
  * «خيارات» و«إنهاء» ومن بعدهما.
  */
-export const CHIP_BTN = 'h-9 shrink-0 gap-1.5 px-2.5 sm:gap-2 sm:px-3.5';
+export const CHIP_BTN = 'h-11 min-w-11 shrink-0 gap-1.5 px-3 sm:h-9 sm:gap-2 sm:px-3.5';
 
 export function Menu({ actions }: { actions: MenuAction[] }) {
   const [open, setOpen] = useState(false);
@@ -794,7 +775,7 @@ export function Menu({ actions }: { actions: MenuAction[] }) {
                   setOpen(false);
                   action.onClick();
                 }}
-                className="flex w-full items-center gap-2.5 rounded-chip px-2.5 py-2 text-right text-[13.5px] font-bold text-ink-2 transition hover:bg-surface-2"
+                className="flex min-h-11 w-full items-center gap-2.5 rounded-chip px-2.5 py-2 text-right text-[13.5px] sm:min-h-0 font-bold text-ink-2 transition hover:bg-surface-2"
               >
                 {action.icon && <span className="shrink-0 text-muted">{action.icon}</span>}
                 <span className="min-w-0 flex-1 truncate">{action.label}</span>
@@ -855,14 +836,14 @@ export function ConfirmButton({
 
   const base =
     tone === 'icon'
-      ? 'relative flex size-9 shrink-0 items-center justify-center rounded-chip transition select-none'
+      ? 'relative flex h-9 w-11 shrink-0 items-center justify-center rounded-chip transition select-none'
       : tone === 'action'
-        ? 'relative flex w-full items-center justify-center gap-2.5 rounded-chip px-4 py-3 text-center text-[15px] leading-snug font-black transition select-none'
+        ? 'relative flex w-full items-center justify-center min-h-13 gap-2.5 rounded-chip px-4 text-center text-lg font-black transition select-none'
         : tone === 'ghost'
-          ? 'relative flex h-12 w-full items-center justify-center gap-2 rounded-chip px-4 text-center text-[15px] font-black transition select-none'
-          : tone === 'chip'
-            ? 'relative flex h-10 shrink-0 items-center gap-2 rounded-chip px-3.5 text-[13.5px] font-bold whitespace-nowrap transition select-none'
-            : 'relative flex w-full items-center gap-2.5 rounded-chip px-2.5 py-2 text-right text-[13.5px] leading-snug font-black transition select-none';
+          ? 'relative flex min-h-13 w-full items-center justify-center gap-2 rounded-chip px-4 text-center text-lg whitespace-nowrap font-black transition select-none'
+            : tone === 'chip'
+              ? 'relative flex h-10 shrink-0 items-center gap-2 rounded-chip px-3.5 text-[13.5px] font-bold whitespace-nowrap transition select-none'
+              : 'relative flex w-full items-center gap-2.5 rounded-chip px-2.5 py-2 text-right text-[13.5px] leading-snug font-black transition select-none';
 
   /* المتأهّبُ أحمرُ مصمت في كل الأحوال: لونُ «انتبه، الضغطةُ القادمة تُنفّذ» */
   const look = armed
@@ -950,8 +931,8 @@ const BADGE: Record<Tone, string> = {
   signal: 'bg-signal-2 text-signal-ink',
   safe: 'bg-safe-2 text-safe-ink',
   danger: 'bg-danger-2 text-danger-ink',
-  frost: 'skin-frost text-frost',
-  gold: 'skin-gold text-gold',
+  frost: 'bg-frost/20 text-frost',
+  gold: 'bg-gold/20 text-gold',
 };
 
 /* يُقرأ في أربعٍ — وكان في اثنتين ونصف فيمرّ قبل أن يُلتفت إليه */
@@ -1027,12 +1008,10 @@ export function Toasts() {
               '--life': `${NOTE_MS}ms`,
             } as CSSProperties
           }
-          className={`toast-note flex w-full max-w-[26rem] items-center gap-3 py-3 pe-4 ps-5 ${
+          className={`toast-note flex w-full max-w-[26rem] items-center gap-3 px-4 py-3 ${
             item.out ? 'is-out' : ''
           }`}
         >
-          <span className="toast-edge" aria-hidden="true" />
-
           {item.icon && (
             <span
               className={`relative flex size-10 shrink-0 items-center justify-center rounded-chip ${BADGE[item.tone]}`}
@@ -1106,7 +1085,7 @@ export function MiniAction({ children, onClick }: { children: ReactNode; onClick
     <button
       type="button"
       onClick={onClick}
-      className="rounded-chip px-2.5 py-1 text-xs font-black text-signal transition hover:bg-signal-2"
+      className="min-h-11 rounded-chip px-3 text-sm font-black text-signal transition hover:bg-signal-2"
     >
       {children}
     </button>
@@ -1272,22 +1251,6 @@ export function FormPage({
       </div>
       <Credit className="justify-center self-center px-5 pb-6" />
     </div>
-  );
-}
-
-/**
- * طريقُ العودة إلى الصفحة الرئيسية تحت زرّ الدخول أو الإنشاء: من فتح
- * البابَ الخطأ يرجع بضغطة، لا بزرّ الرجوع في المتصفّح يخمّن أين يقع.
- */
-export function HomeLink() {
-  return (
-    <a
-      href="/"
-      className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-chip py-3 text-[14px] font-bold text-muted transition hover:bg-surface-2 hover:text-ink"
-    >
-      <ArrowIcon size={16} className="-scale-x-100" />
-      الصفحة الرئيسية
-    </a>
   );
 }
 

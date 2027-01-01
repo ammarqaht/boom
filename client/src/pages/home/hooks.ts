@@ -12,10 +12,9 @@ export function useInView<T extends HTMLElement>() {
       setInView(true);
       return;
     }
-    const io = new IntersectionObserver(
-      ([entry]) => setInView(entry.isIntersecting),
-      { threshold: 0.2 },
-    );
+    const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), {
+      threshold: 0.2,
+    });
     io.observe(el);
     return () => io.disconnect();
   }, []);
@@ -33,21 +32,45 @@ export function usePageVisible() {
   return visible;
 }
 
-export function useLoop(active: boolean, period: number, still: number, restart: unknown) {
-  const [t, setT] = useState(still);
+export type Frame = { long: number; still: number };
+
+const TICK_MS = 100;
+const HELD_LOOPS = 2;
+
+export const wrap = (n: number, size: number) => ((n % size) + size) % size;
+
+export function useReel(active: boolean, frames: Frame[]) {
+  const [quiet] = useState(prefersReducedMotion);
+  const [at, setAt] = useState(0);
+  const [t, setT] = useState(frames[0].still);
+  const held = useRef(0);
+  const { long, still } = frames[wrap(at, frames.length)];
 
   useEffect(() => {
-    if (!active || prefersReducedMotion()) {
-      setT(still);
-      return;
-    }
+    if (!active || quiet) return;
+    let start = performance.now();
     setT(0);
-    const start = performance.now();
-    const id = window.setInterval(() => setT((performance.now() - start) % period), 100);
+    const id = window.setInterval(() => {
+      const now = performance.now() - start;
+      if (now < long) {
+        setT(now);
+        return;
+      }
+      start = performance.now();
+      setT(0);
+      if (held.current > 0) held.current -= 1;
+      else setAt((n) => n + 1);
+    }, TICK_MS);
     return () => window.clearInterval(id);
-  }, [active, period, still, restart]);
+  }, [active, quiet, at, long]);
 
-  return t;
+  const pick = (next: number) => {
+    held.current = HELD_LOOPS;
+    setT(0);
+    setAt(next);
+  };
+
+  return { at, t: quiet ? still : t, pick };
 }
 
 export function tap() {

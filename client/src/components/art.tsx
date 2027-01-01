@@ -48,7 +48,6 @@ function Picture({ name }: { name: string }) {
       width={256}
       height={256}
       draggable={false}
-      loading="lazy"
       decoding="async"
     />
   );

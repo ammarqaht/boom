@@ -35,7 +35,6 @@ const LATE_ANSWER_MS = 1000;
 const OFFLINE_AFTER_MS = 3000;
 const TIME_CARD_MS = 15000;
 const DOUBLE_FACTOR = 2;
-const FREEZE_CAP_MS = 16000;
 const STEAL_MS = 8000;
 const STEAL_FLOOR_MS = 10000;
 const SHIELD_HITS = 3;
@@ -68,23 +67,23 @@ const STREAK_SPARKS = 2;
  * منها أغلى قليلاً، فلا يغرق المتجر ولا يُحرم منه أحد.
  *
  * والبطاقات ثمانٍ لكلٍّ منها أثرٌ لا يشاركها فيه غيرها:
- *   دعم:  وقت إضافي (+١٥ ث) · صاعق القلب (يعود النبض بعشرين ثانية) ·
+ *   دعم:  وقت إضافي (+١٥ ث) · إنعاش (يعود النبض بعشرين ثانية) ·
  *         مضاعفة (×٢ إن نجوت، وتسقط وحدها إن سكنت)
  *   هجوم: تجميد (قفل ثماني ثوانٍ) · سرقة نبض (ثماني ثوانٍ إليك) ·
  *         مبارزة (تتحدّى من فوقك، فإن أصبت أكثر سرقت منه سبع نقاط)
- *   دفاع: درع (ثلاثة أخطاء بلا خصم) · مرآة (تردّ كل تجميدٍ وسرقة)
+ *   دفاع: سماح (ثلاثة أخطاء بلا خصم) · مرآة (تردّ كل تجميدٍ وسرقة)
  *
  * دُمجت الهدنة في الوقت الإضافي (كان أثرهما في النقاط واحداً)، والحصن في
  * المرآة، وأُسقط التعتيم: لاعبٌ سريعٌ لا ينظر إلى عدّاده أصلاً.
  */
 export const CARDS = {
-  time: { price: 4, name: 'وقت إضافي', limit: 5, stack: true },
-  revive: { price: 5, name: 'صاعق القلب', limit: 2 },
+  time: { price: 4, name: 'وقت إضافي', limit: 5 },
+  revive: { price: 5, name: 'إنعاش', limit: 2 },
   double: { price: 7, name: 'مضاعفة', limit: 3 },
   freeze: { price: 5, name: 'تجميد', limit: 4, target: true },
   steal: { price: 5, name: 'سرقة نبض', limit: 3, target: true },
   duel: { price: 7, name: 'مبارزة', limit: 3, target: true, upward: true },
-  shield: { price: 3, name: 'درع', limit: 4 },
+  shield: { price: 3, name: 'سماح', limit: 4 },
   mirror: { price: 5, name: 'مرآة', limit: 3 },
 };
 
@@ -103,6 +102,14 @@ const BREAK_MS = 90000;
  * ومن كانوا ثمانيةً فأقلّ فنبضتُهم واحدة — القاعدةُ كما عرفها الناس.
  */
 const livesFor = (players) => Math.max(1, Math.ceil(players / 8));
+
+export const RUSH = { afterMs: 45000, rampMs: 30000, extra: 1.5 };
+
+const rushed = (runMs) => {
+  const late = Math.max(0, runMs - RUSH.afterMs);
+  const ramp = Math.min(late, RUSH.rampMs);
+  return RUSH.extra * (ramp ** 2 / (2 * RUSH.rampMs) + late - ramp);
+};
 
 const ATTACK_VERB = { freeze: 'تجميد', steal: 'سرقة' };
 /* «سرقة» تُضاف فتصير «سرقتك» — التاء المربوطة تنفتح مع الضمير */
@@ -388,6 +395,7 @@ export class Room {
     this.result = null;
     this.breakEndsAt = null; // نهايةُ وقت الشراء بعد كل جولة
     this.lives = 1; // كم نبضاً يسكن فتنتهي الجولة
+    this.runMs = 0;
     this.fallen = []; // أسماءُ من سكن في الجولة الجارية بترتيب سكونهم
     this.history = []; // نتائج كل الجولات السابقة
     /*
@@ -568,6 +576,7 @@ export class Room {
     /* النبضاتُ تُعدّ عند البدء وتثبت: من انضمّ أو خرج أثناءها لا يغيّرها */
     this.lives = livesFor(this.teams.size);
     this.fallen = [];
+    this.runMs = 0;
     this.applyCards(this.roundBuys);
     for (const team of this.teams.values()) this.nextQuestion(team);
     this.result = null;
@@ -601,6 +610,7 @@ export class Room {
     this.result = null;
     this.lives = livesFor(this.teams.size);
     this.fallen = [];
+    this.runMs = 0;
     this.status = 'countdown';
     this.countdownEndsAt = Date.now() + COUNTDOWN_MS;
     this.lastTickAt = this.countdownEndsAt;
@@ -677,7 +687,7 @@ export class Room {
       isCorrect,
     });
     let shielded = false;
-    /* السلسلة: كل ثالثةٍ متتالية شرارة — والدرعُ يقي الوقتَ لا السلسلة */
+    /* السلسلة: كل ثالثةٍ متتالية شرارة — والسماحُ يقي الوقتَ لا السلسلة */
     let streaked = false;
     if (isCorrect) {
       team.correct++;
@@ -809,6 +819,8 @@ export class Room {
     if (this.status !== 'running') return false;
     const elapsed = now - this.lastTickAt;
     this.lastTickAt = now;
+    const spent = elapsed + rushed(this.runMs + elapsed) - rushed(this.runMs);
+    this.runMs += elapsed;
 
     /*
      * من نفد وقته في هذه النبضة سكن نبضه — كلُّهم لا أوّلُهم.
@@ -825,7 +837,7 @@ export class Room {
         team.lockedMs = Math.max(0, team.lockedMs - elapsed);
         if (team.lockedMs === 0) team.frozenBy = null;
       }
-      team.timeMs = Math.max(0, team.timeMs - elapsed);
+      team.timeMs = Math.max(0, team.timeMs - spent);
       if (team.timeMs > 0) continue;
       if (this.revive(team, now)) continue;
 
@@ -848,6 +860,10 @@ export class Room {
     }
     if (this.fallen.length >= this.lives || this.noneAlive()) this.endRound();
     return true;
+  }
+
+  pulse() {
+    return { runMs: Math.round(this.runMs), ...RUSH };
   }
 
   /** غائبٌ حقاً: لا سوكِت له منذ أكثر من مهلة الانقطاع */
@@ -1112,10 +1128,17 @@ export class Room {
       if (cardId === 'duel' && this.duelOn(target.id, team.id)) {
         return { ok: false, error: `${target.name} تحدّاه غيرك لهذه الجولة` };
       }
+      if (ATTACK_VERB[cardId] && this.struck(target.id)) {
+        const mine = team.pendingBuys.some((buy) => ATTACK_VERB[buy.card] && buy.targetId === target.id);
+        return {
+          ok: false,
+          error: mine ? `اخترتَ ${target.name} لهذه الجولة` : `سبقك غيرك إلى ${target.name}`,
+        };
+      }
       if (team.pendingBuys.some((buy) => buy.card === cardId && buy.targetId === targetId)) {
         return { ok: false, error: `اخترتَ ${target.name} لهذه البطاقة` };
       }
-    } else if (!card.stack && team.pendingBuys.some((buy) => buy.card === cardId)) {
+    } else if (team.pendingBuys.some((buy) => buy.card === cardId)) {
       return { ok: false, error: 'اشتريتها للجولة القادمة' };
     }
 
@@ -1145,6 +1168,13 @@ export class Room {
     return false;
   }
 
+  struck(targetId) {
+    for (const team of this.teams.values()) {
+      if (team.pendingBuys.some((buy) => ATTACK_VERB[buy.card] && buy.targetId === targetId)) return true;
+    }
+    return false;
+  }
+
   /** ما بقي من وقت الشراء — صفرٌ خارج الاستراحة أو بعد انقضائها */
   breakRemaining(now = Date.now()) {
     if (this.status !== 'ended' || !this.breakEndsAt) return 0;
@@ -1158,16 +1188,16 @@ export class Room {
      * ما وقع عليه من غيره — فيعرف بماذا يدخل الجولة.
      */
     for (const team of this.teams.values()) {
-      const extra = mine(team, 'time') * TIME_CARD_MS;
+      const extra = mine(team, 'time') ? TIME_CARD_MS : 0;
       team.timeBonusMs = extra;
       if (extra) {
         team.timeMs = this.clampTime(team.timeMs + extra);
         team.notices.push(`وقتك الإضافي: +${toArabic(extra / 1000)} ث`);
       }
       team.shieldLeft = mine(team, 'shield') ? SHIELD_HITS : 0;
-      if (team.shieldLeft) team.notices.push(`درعك يقيك ${toArabic(SHIELD_HITS)} أخطاء`);
+      if (team.shieldLeft) team.notices.push(`السماح جاهز: أول ${toArabic(SHIELD_HITS)} أخطاء لا تُنقص وقتك`);
       team.reviveLeft = mine(team, 'revive') ? 1 : 0;
-      if (team.reviveLeft) team.notices.push('صاعق القلب جاهز إن توقّف نبضك');
+      if (team.reviveLeft) team.notices.push('الإنعاش جاهز إن توقّف نبضك');
       team.pendingMultiplier = mine(team, 'double') ? DOUBLE_FACTOR : 1;
       if (team.pendingMultiplier > 1) team.notices.push('المضاعفة فعّالة: اصمد تتضاعف نقاطك');
       team.mirror = mine(team, 'mirror') > 0;
@@ -1175,7 +1205,7 @@ export class Room {
     }
 
     const events = [];
-    const freezers = new Map();
+    const struck = new Set();
 
     /* المبارزة لا تُردّ بمرآة: هي تحدٍّ يلعبه الاثنان، لا ضربةٌ تقع على أحدهما */
     for (const buy of buys) {
@@ -1191,8 +1221,10 @@ export class Room {
       events.push({ kind: 'duel', card: 'duel', by: challenger.name, on: rival.name });
     }
 
-    for (const buy of buys) {
-      if (!ATTACK_VERB[buy.card]) continue;
+    const attacks = buys.filter((buy) => ATTACK_VERB[buy.card]);
+    const mirrored = (buy) => (this.teams.get(buy.targetId)?.mirror ? 1 : 0);
+    attacks.sort((x, y) => mirrored(x) - mirrored(y));
+    for (const buy of attacks) {
       const attacker = this.teams.get(buy.by);
       const target = this.teams.get(buy.targetId);
       if (!attacker || !target) continue;
@@ -1208,6 +1240,12 @@ export class Room {
           events.push({ kind: 'blocked', card: buy.card, by: attacker.name, on: target.name });
           continue;
         }
+        if (struck.has(attacker.id)) {
+          target.notices.push(`مرآتك صدّت ${verb} ${attacker.name}`);
+          attacker.notices.push(`مرآةُ ${target.name} صدّت ${own(verb, 'ك')}`);
+          events.push({ kind: 'parried', card: buy.card, by: attacker.name, on: target.name });
+          continue;
+        }
         target.notices.push(`مرآتك ردّت ${verb} ${attacker.name} عليه`);
         attacker.notices.push(`مرآةُ ${target.name} ردّت ${own(verb, 'ك')} عليك`);
         events.push({ kind: 'reflected', card: buy.card, by: attacker.name, on: target.name });
@@ -1215,12 +1253,13 @@ export class Room {
         victim = attacker;
       }
 
+      if (struck.has(victim.id)) continue;
+      struck.add(victim.id);
+
       if (buy.card === 'freeze') {
-        victim.lockedMs = Math.min(FREEZE_CAP_MS, victim.lockedMs + FREEZE_MS);
-        const names = freezers.get(victim.id) ?? [];
-        if (!names.includes(source.name)) names.push(source.name);
-        freezers.set(victim.id, names);
-        victim.frozenBy = names.join(' و');
+        victim.lockedMs = FREEZE_MS;
+        victim.frozenBy = source.name;
+        victim.notices.push(`جمّدك ${source.name}`);
         if (source === attacker) attacker.notices.push(`جمّدتَ ${victim.name}`);
         events.push({ kind: 'hit', card: 'freeze', by: source.name, on: victim.name });
       } else if (buy.card === 'steal') {
@@ -1240,10 +1279,6 @@ export class Room {
       }
     }
     this.cardEvents = events;
-    for (const [teamId, names] of freezers) {
-      const victim = this.teams.get(teamId);
-      if (victim) victim.notices.push(`جمّدك ${names.join(' و')}`);
-    }
   }
 
   revive(team, now = Date.now()) {
@@ -1252,7 +1287,7 @@ export class Room {
     team.timeMs = REVIVE_MS;
     team.dyingAt = null;
     team.revivedAt = now;
-    team.notices.push('صاعق القلب أعاد نبضك');
+    team.notices.push('الإنعاش أعاد نبضك');
     this.changedTeams.add(team.id);
     this.touch();
     return true;
@@ -1335,6 +1370,7 @@ export class Room {
         .sort((a, b) => b.score - a.score || b.totalCorrect - a.totalCorrect),
       lives: this.lives,
       fallen: this.fallen,
+      pulse: this.pulse(),
     };
   }
 
@@ -1399,7 +1435,7 @@ export class Room {
    * للاعبٍ متوسّط — فمن دفعها بالخطأ خسر جولةً بلا لعب. والبابُ مفتوحٌ
    * ما دام الأثرُ مؤجَّلاً: فإذا بدأت الجولةُ وقع الأثرُ وأُغلق الباب.
    *
-   * ويُنقض الأحدثُ فالأحدث: من اشترى «وقتاً إضافياً» مرّتين يستردّ واحدة.
+   * ويُنقض الأحدثُ فالأحدث: من جمّد لاعبَين يستردّ الأخير.
    */
   refundCard(teamId, cardId) {
     const team = this.teams.get(teamId);
@@ -1438,6 +1474,7 @@ export class Room {
       teamsCount: this.teams.size,
       lives: this.lives,
       fallen: this.fallen,
+      pulse: this.pulse(),
       streak: team.streak,
       flatlined: team.flatlined,
       dropped: team.dropped,
@@ -1526,6 +1563,7 @@ export class Room {
             above: t.score > team.score,
             /* تحدّاه غيرُك لهذه الجولة — فلا يُتحدّى ثانيةً */
             dueled: this.duelOn(t.id, team.id),
+            struck: this.struck(t.id),
           }))
       : [];
     /* closed: الاستراحة قائمة ووقتُ الشراء انقضى — المتجر يُرى ولا يُشترى منه */
@@ -1564,6 +1602,7 @@ Room.prototype.snapshot = function snapshot() {
     breakEndsAt: this.breakEndsAt ?? null,
     lives: this.lives,
     fallen: this.fallen,
+    runMs: Math.round(this.runMs),
     standings: this.standings,
     revealStep: this.revealStep,
     displayBlurred: this.displayBlurred,
@@ -1636,6 +1675,7 @@ export function restoreRoom(snap) {
   room.revealStep = snap.revealStep ?? 0;
   room.lives = snap.lives ?? 1;
   room.fallen = Array.isArray(snap.fallen) ? snap.fallen : [];
+  room.runMs = snap.runMs ?? 0;
   /* السيرفر سقط في الاستراحة: يُعطى اللاعبون وقتَ شراءٍ جديداً كاملاً من عودته */
   room.breakEndsAt = snap.breakEndsAt ? Date.now() + BREAK_MS : null;
   room.displayBlurred = Boolean(snap.displayBlurred);

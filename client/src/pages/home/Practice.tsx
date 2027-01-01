@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Link } from 'react-router-dom';
 import { Lane, RollingNumber } from '../../components/game';
+import { PulseLink } from '../../components/pulse';
 import { Button, dangerLevel, formatTime, levelVar } from '../../components/ui';
 import { FlatlineIcon, PlayIcon, RestartIcon, TrophyIcon } from '../../components/icons';
 import { BOTS, DEMO, ME, QUESTIONS, arabic, rankPoints } from './demo';
@@ -162,7 +162,9 @@ export function Practice({ startKey }: { startKey: number }) {
     me.jolt = { at: clock.current, up, key: ++joltKey.current };
     setFlash({ key: joltKey.current, up });
     setReveal({ chosen: i, right: asking.right });
-    setSaid(up ? `صحيحة +${arabic(DEMO.bonusMs / 1000)}` : `خاطئة −${arabic(DEMO.penaltyMs / 1000)}`);
+    setSaid(
+      up ? `صحيحة +${arabic(DEMO.bonusMs / 1000)}` : `خاطئة −${arabic(DEMO.penaltyMs / 1000)}`,
+    );
     window.clearTimeout(revealTimer.current);
     revealTimer.current = window.setTimeout(() => {
       setReveal(null);
@@ -215,8 +217,13 @@ export function Practice({ startKey }: { startKey: number }) {
                   className="h-8 w-full lg:h-9"
                 />
                 {jolt && phase === 'live' && (
-                  <span key={jolt.key} className={`demo-jolt tnum ${jolt.up ? 'is-up' : 'is-down'}`}>
-                    {jolt.up ? `+${arabic(DEMO.bonusMs / 1000)}` : `−${arabic(DEMO.penaltyMs / 1000)}`}
+                  <span
+                    key={jolt.key}
+                    className={`demo-jolt tnum ${jolt.up ? 'is-up' : 'is-down'}`}
+                  >
+                    {jolt.up
+                      ? `+${arabic(DEMO.bonusMs / 1000)}`
+                      : `−${arabic(DEMO.penaltyMs / 1000)}`}
                   </span>
                 )}
               </div>
@@ -263,7 +270,7 @@ export function Practice({ startKey }: { startKey: number }) {
                   onClick={() => answer(i)}
                   disabled={!!reveal || paused}
                   style={{ '--opt': `var(--color-opt-${i + 1})` } as CSSProperties}
-                  className={`opt demo-opt ${mark(i)}`}
+                  className={`opt opt-mid demo-opt ${mark(i)}`}
                 >
                   {option}
                 </button>
@@ -299,12 +306,12 @@ export function Practice({ startKey }: { startKey: number }) {
                 <RestartIcon size={18} />
                 جولة أخرى
               </Button>
-              <Link
+              <PulseLink
                 to="/admin"
                 className="tap inline-flex items-center justify-center rounded-chip bg-action px-4 py-2.5 font-black text-on-action"
               >
                 أنشئ غرفة
-              </Link>
+              </PulseLink>
             </div>
           </div>
         )}
